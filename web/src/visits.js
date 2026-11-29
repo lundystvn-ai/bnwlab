@@ -8,6 +8,15 @@ const PAGE = {
   support: 'Support', harga: 'Harga (beranda)', faq: 'FAQ (beranda)', fitur: 'Fitur (beranda)', cara: 'Cara kerja (beranda)',
   privasi: 'Kebijakan privasi', ketentuan: 'Ketentuan layanan',
 };
+const TOOL = { cek: 'Cek Gambar', editor: 'Halftone', vektor: 'Vektor', gangsheet: 'Gangsheet', upscale: 'Upscale', ai: 'Redraw AI' };
+function eventLabel(r) {
+  const d = TOOL[r.detail] || r.detail;
+  return ({
+    sample_click: 'Klik “Coba dengan gambar contoh”', hero_cek: 'Klik “Cek file gratis” (beranda)', card_click: `Klik kartu alat · ${d}`,
+    file_loaded: `Gambar dimuat · ${d}`, upscale_click: `Klik upscale · ${d}`, download_click: `Klik unduh · ${d}`,
+    signup_open: 'Buka form daftar', topup_open: 'Buka dialog isi kredit', pack_click: `Pilih paket · ${r.detail}`,
+  })[r.name] || r.name;
+}
 const DEVICE = { mobile: 'HP', desktop: 'Komputer', tablet: 'Tablet' };
 const LANG = { id: 'Indonesia', en: 'English', '?': 'Tidak diketahui' };
 function sourceName(s) {
@@ -62,6 +71,9 @@ export function renderVisits(box, isAlive) {
     const { data, error } = await db.rpc('admin_visit_stats', { p_days: days });
     if (!isAlive()) return;
     if (error) { box.innerHTML = notice(/admin_visit_stats/.test(error.message) ? 'Fitur pengunjung belum aktif di database.' : esc(error.message), 'error'); return; }
+    const evRes = await db.rpc('admin_event_funnel', { p_days: 7 }).catch(() => ({}));
+    const events = Array.isArray(evRes.data) ? evRes.data : null;
+    if (!isAlive()) return;
     const s = data.summary, p = data.previous;
     const conv = s.visitors ? ((s.signups / s.visitors) * 100).toFixed(1).replace('.', ',') + '%' : '–';
     const share = (rows) => { const t = rows.reduce((a, r) => a + r.visitors, 0) || 1; return (r) => Math.round((r.visitors / t) * 100) + '%'; };
@@ -84,6 +96,7 @@ export function renderVisits(box, isAlive) {
       <section class="card stack" style="margin-top:4px"><h3 style="margin:0;font-size:var(--text-base)">Pengunjung per hari</h3><div id="vzChart"></div></section>
       <p class="xs subtle" style="margin:12px 0 0">Rincian di bawah ini mencakup 7 hari terakhir.</p>
       <div class="vz-grid2">
+        ${events ? table('Aksi pengunjung', ['Aksi', 'Pengunjung', 'Klik'], events.map((r) => ({ ...r, _label: esc(eventLabel(r)), _cells: [num(r.visitors), num(r.events)] })), (r) => r.visitors) : ''}
         ${data.tools ? table('Menu alat', ['Alat', 'Pengunjung', 'Dilihat'], data.tools.map((r) => ({ ...r, _label: esc(PAGE[r.name] || r.name), _cells: [num(r.visitors), num(r.pageviews)] })), (r) => r.pageviews) : ''}
         ${table('Halaman teratas', ['Halaman', 'Pengunjung', 'Dilihat'], data.pages.map((r) => ({ ...r, _label: esc(PAGE[r.name] || r.name), _cells: [num(r.visitors), num(r.pageviews)] })), (r) => r.pageviews)}
         ${table('Sumber kunjungan', ['Dari', 'Kunjungan'], data.sources.map((r) => ({ ...r, _label: sourceName(r.name), _cells: [num(r.sessions)] })), (r) => r.sessions)}

@@ -37,3 +37,10 @@ export function track(route) {
     p_path: path, p_ref: ref, p_device: device, p_lang: lang, p_utm: utm,
   }).then(() => {}, () => {});
 }
+
+// Anonymous action event for the admin funnel (click, file loaded, download pressed...). Same rules as track().
+export function trackEvent(name, detail) {
+  try { if (localStorage.getItem(NO_TRACK)) return; } catch {}
+  if (state.profile?.user_role === 'admin') { excludeThisDevice(); return; }
+  db.rpc('track_event', { p_visitor: keep(localStorage, 'bnw-vid'), p_session: keep(sessionStorage, 'bnw-sid'), p_name: name, p_detail: detail || null }).then(() => {}, () => {});
+}

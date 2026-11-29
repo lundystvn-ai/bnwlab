@@ -4,6 +4,7 @@ import * as E from './engine.js';
 import { analyze, dpiFor, thinOverlay, fixHaze, cleanFringe, fixSpecks, removeBackground, removeAt } from './checker.js';
 import { issueText, issueTitle, ISSUE_ICON, summary } from './checktext.js';
 import { giveHandoff, takeCheckSample } from './handoff.js';
+import { trackEvent } from './track.js';
 import { store } from './config.js';
 import { db, invoke } from './supa.js';
 import { $, esc, icon, notice, num, toast, uuid, previewMark } from './util.js';
@@ -149,6 +150,7 @@ export function mount(host) {
     if (!/^image\/(png|jpeg|webp)$/i.test(f.type)) { say(L('Format harus PNG, JPG, atau WebP.', 'The format must be PNG, JPG or WebP.'), 'error'); return; }
     try {
       const img = toImageData(await blobToImage(f));
+      trackEvent('file_loaded', 'cek');
       Object.assign(C, { file: f, name: (f.name || 'image').replace(/\.[^.]+$/, '') || 'image', img, orig: img, undo: null, result: null, upscaled: false, bgMode: '', pipe: false });
       say(''); draw(); render(); check();
     } catch (e) { say(esc(e.message), 'error'); }

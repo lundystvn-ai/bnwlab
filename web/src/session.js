@@ -1,4 +1,5 @@
 // Who is signed in, their role, region and credit balance. Sign-in / sign-up / reset dialogs.
+import { trackEvent } from './track.js';
 import { db, onAfterInvoke, invoke } from './supa.js';
 import { cfg, IG_DM } from './config.js';
 import { $, esc, rupiah, openModal, closeModal, notice, icon } from './util.js';
@@ -157,6 +158,7 @@ const clearFails = (email) => saveFails(failLog().filter((f) => f.e !== email));
 const minutesLeft = (until) => Math.max(1, Math.ceil((until - Date.now()) / 60000));
 
 export function authDialog(mode = 'masuk', email = '', after) {
+  if (mode === 'daftar') trackEvent('signup_open');
   if (mode === 'link') mode = 'masuk';
   const daftar = mode === 'daftar', lupa = mode === 'lupa', noPass = lupa;
   const title = daftar ? L('Daftar akun', 'Create an account') : lupa ? L('Lupa password', 'Forgot password') : L('Masuk', 'Sign in');
@@ -342,6 +344,7 @@ export async function loadSettings() {
 
 
 export async function topupDialog(reason = '', opts = {}) {
+  trackEvent('topup_open');
   if (!state.user) { authDialog('daftar', '', () => topupDialog(reason, opts)); return; }
   const mine = await db.from('payments').select('id,package_id,kredit,jumlah,biaya,status,claimed_at,created_at,provider,pay_method,va_bank,va_number,biller_code,expires_at').eq('user_id', state.user.id).order('created_at', { ascending: false }).limit(5);
   const waiting = (mine.data || []).filter((p) => p.status === 'pending' && p.claimed_at);
@@ -373,6 +376,7 @@ export async function topupDialog(reason = '', opts = {}) {
 }
 
 async function startTopup(packId, btn, opts = {}) {
+  trackEvent('pack_click', packId);
   if (cfg.payMode === 'midtrans' || opts.midtrans) return midtransTopup(packId, btn);
   btn.disabled = true;
   let { data, error } = await db.rpc('create_topup', { p_package: packId });

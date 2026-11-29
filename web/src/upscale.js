@@ -1,5 +1,6 @@
 // Upscale through BigJPG (edge function bigjpg-upscale). Same flow as before:
 // history row → upload to bigjpg-inputs → start → poll every 5 s (max 30 min) → result link.
+import { trackEvent } from './track.js';
 import { db, invoke } from './supa.js';
 import { $, esc, icon, notice, uuid, fmtDate, num } from './util.js';
 import { state, isAdmin, regionId, regionTz, regionName, refreshCredits, authDialog } from './session.js';
@@ -68,7 +69,7 @@ export function mount(host) {
   const drop = $('upDrop'), input = $('upFile');
   const pick = (f) => {
     if (!f) return;
-    file = f;
+    file = f; trackEvent('file_loaded', 'upscale');
     $('upFileName').textContent = f.name;
     $('upFileMeta').textContent = `${(f.size / 1048576).toFixed(1).replace('.', L(',', '.'))} MB · ${L('klik untuk ganti', 'click to change')}`;
     // Preview the chosen image in the big area until a result replaces it.

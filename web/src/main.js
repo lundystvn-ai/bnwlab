@@ -6,7 +6,7 @@ import { renderLanding, pricing } from './landing.js';
 import { heroPromo } from './session.js';
 import { giveCheckSample } from './handoff.js';
 import { lang, L, setLang } from './i18n.js';
-import { track, excludeThisDevice } from './track.js';
+import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
 
 
@@ -16,6 +16,19 @@ const reloadOnce = () => { try { if (sessionStorage.getItem('bnw-reload')) retur
 window.addEventListener('vite:preloadError', (e) => { e.preventDefault(); reloadOnce(); });
 window.addEventListener('unhandledrejection', (e) => { if (staleChunk(e.reason && e.reason.message)) reloadOnce(); });
 window.addEventListener('load', () => setTimeout(() => { try { sessionStorage.removeItem('bnw-reload'); } catch {} }, 5000));
+
+// Funnel events: which buttons do visitors press? (anonymous, see track.js)
+const CLICK_EVT = { chkDl: ['download_click', 'cek'], dl: ['download_click', 'editor'], vecDl: ['download_click', 'vektor'], gsExport: ['download_click', 'gangsheet'], resUp: ['upscale_click', 'editor'] };
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  const idEl = t.closest('button[id],a[id]');
+  if (idEl && CLICK_EVT[idEl.id]) { trackEvent(...CLICK_EVT[idEl.id]); return; }
+  if (t.closest('[data-fix="dpi"]')) { trackEvent('upscale_click', 'cek'); return; }
+  if (t.closest('[data-sample]')) { trackEvent('sample_click'); return; }
+  if (t.closest('.hero .cta a[data-route="cek"]')) { trackEvent('hero_cek'); return; }
+  const card = t.closest('#fitur a.card.feat'); if (card) trackEvent('card_click', card.dataset.route);
+}, true);
 
 const APP_ROUTES = ['editor', 'vektor', 'gangsheet', 'ai', 'upscale', 'kredit', 'admin', 'support', 'cek'];
 const OPEN_ROUTES = ['support', 'cek', 'vektor', 'gangsheet', 'ai', 'editor', 'upscale'];   // app pages that guests may open too

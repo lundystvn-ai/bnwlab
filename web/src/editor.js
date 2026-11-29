@@ -7,6 +7,7 @@ import { L as T, tr, lang } from './i18n.js';
 import { store } from './config.js';
 import { takeHandoff, giveHandoff } from './handoff.js';
 import { dpiFor } from './checker.js';
+import { trackEvent } from './track.js';
 import { issueText, issueTitle, ISSUE_ICON } from './checktext.js';
 import { state, setCredits, topupDialog, authDialog, clearSession, isAdmin, isManager, regionId, regionTz } from './session.js';
 
@@ -334,6 +335,7 @@ export function mount(host) {
         k: data, base: data, jpeg: /jpe?g/i.test(f.type), w: data, B: data, s: 'original', m: 'none', ko: 'none', undo: null, L: E.createColorKnockoutState(), z: 1, px: 0, py: 0, split: 50,
       });
       els.angle.value = '45';
+      trackEvent('file_loaded', 'editor');
       $('fileInfo').textContent = r.fileInfo;
       setBusy(false); show(); layout(); prepareBlob();
       say(r.notice, r.noticeType);
