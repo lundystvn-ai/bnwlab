@@ -4,6 +4,7 @@ import { $, closeModal, toast } from './util.js';
 import { state, onSession, applySession, clearSession, signOut, authDialog, topupDialog, newPasswordDialog, loadPackages, loadSettings, refreshCredits, isAdmin } from './session.js';
 import { renderLanding, pricing } from './landing.js';
 import { heroPromo } from './session.js';
+import { giveCheckSample } from './handoff.js';
 import { lang, L, setLang } from './i18n.js';
 import { track, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
@@ -139,6 +140,12 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) closeModal();
   if (e.target.closest('[data-signup]')) { authDialog('daftar', '', () => go('editor')); return; }
   if (e.target.closest('[data-topup]')) { if (state.user) topupDialog(); else authDialog('daftar', '', () => topupDialog()); }
+  if (e.target.closest('[data-sample]')) {
+    const btn = e.target.closest('[data-sample]'); btn.disabled = true;
+    fetch('/sample-before.jpg').then((r) => r.blob()).then((b) => { giveCheckSample(new File([b], 'contoh-desain.jpg', { type: 'image/jpeg' })); go('cek'); })
+      .catch(() => go('cek')).finally(() => { btn.disabled = false; });
+    return;
+  }
   if (e.target.closest('[data-cta]')) go('editor');
   const r = e.target.closest('[data-route]');
   if (r && r.tagName === 'A') { e.preventDefault(); go(r.dataset.route); }

@@ -3,7 +3,7 @@
 import * as E from './engine.js';
 import { analyze, dpiFor, thinOverlay, fixHaze, cleanFringe, fixSpecks, removeBackground, removeAt } from './checker.js';
 import { issueText, issueTitle, ISSUE_ICON, summary } from './checktext.js';
-import { giveHandoff } from './handoff.js';
+import { giveHandoff, takeCheckSample } from './handoff.js';
 import { store } from './config.js';
 import { db, invoke } from './supa.js';
 import { $, esc, icon, notice, num, toast, uuid, previewMark } from './util.js';
@@ -339,6 +339,7 @@ export function mount(host) {
 
   // restore work from before signing in / switching pages
   if (C.img) { C.result = null; draw(); render(); check(); }
+  else { const smp = takeCheckSample(); if (smp) load(smp); }
   fitObs.observe($('chkCanvasBox'));
   return () => { clearTimeout(timer); fitObs.disconnect(); document.removeEventListener('paste', onPaste); };
 }
