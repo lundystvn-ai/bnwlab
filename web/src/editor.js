@@ -5,7 +5,9 @@ import { db } from './supa.js';
 import { $, esc, icon, notice, toast, uuid, fmtDate, num, previewMark } from './util.js';
 import { L as T, tr, lang } from './i18n.js';
 import { store } from './config.js';
-import { takeHandoff } from './handoff.js';
+import { takeHandoff, giveHandoff } from './handoff.js';
+import { dpiFor } from './checker.js';
+import { issueText, issueTitle, ISSUE_ICON } from './checktext.js';
 import { state, setCredits, topupDialog, authDialog, clearSession, isAdmin, isManager, regionId, regionTz } from './session.js';
 
 // Downloaded PNGs open at 300 DPI in RIP software.
@@ -65,6 +67,10 @@ export function mount(host) {
             <div class="row"><span class="lbl">File</span><span class="xs" id="fileInfo" style="flex:1;overflow-wrap:anywhere">${T('Belum ada gambar', 'No image yet')}</span></div>
             <div class="row"><span class="lbl">${T('Cetak @300 DPI', 'Print @300 DPI')}</span><span class="val" id="printSize">-</span></div>
             <button class="btn btn-secondary" id="pickBtn">${icon('upload', 'i i-sm')}${T('Pilih gambar', 'Choose image')}</button>
+            <div id="resBox" class="res-box" hidden>
+              <div class="row"><span class="lbl">${T('Lebar cetak', 'Print width')}</span><input type="number" class="ck-width" id="resWidth" min="1" max="200" step="0.5" inputmode="decimal" aria-label="${T('Lebar cetak dalam cm', 'Print width in cm')}"><span class="xs muted">cm</span></div>
+              <div id="resItem"></div>
+            </div>
           </div>
         </details>
         <details class="sec" open><summary>${icon('chev', 'i i-sm chev')}${T('Raster halftone', 'Halftone raster')}</summary>
@@ -224,6 +230,7 @@ export function mount(host) {
       $('stOp').textContent = opLabel(S.s);
     }
     controls();
+    resUi();
     applyView();
   }
   function controls() {
@@ -289,6 +296,23 @@ export function mount(host) {
     show(); prepareBlob();
     say(S.s === 'original' ? T('Undo selesai: kembali ke gambar asli.', 'Undone: back to the original image.') : T('Undo selesai: langkah sebelumnya dikembalikan.', 'Undone: the previous step was restored.'));
   };
+
+  // ---------- resolution check (same rule as Cek Gambar) + upscale suggestion ----------
+  function resUi() {
+    const box = $('resBox'); if (!box) return;
+    box.hidden = !S.k; if (!S.k) return;
+    const v = Number($('resWidth').value), w = v > 0 ? Math.min(200, v) : 25;
+    const dpi = dpiFor(S.k.width, w), level = dpi >= 250 ? 'ok' : dpi >= 150 ? 'warn' : 'bad';
+    const sc = [2, 4, 8, 16].find((x) => x >= 300 / dpi) || 16;
+    $('resItem').innerHTML = `<div class="ck-item ck-${level}"><span class="ck-ic">${icon(ISSUE_ICON[level], 'i i-sm')}</span><div class="ck-body"><b>${esc(issueTitle('dpi'))}</b><span>${issueText({ id: 'dpi', level, data: { dpi: Math.round(dpi) } })}</span></div></div>`
+      + (level === 'ok' ? '' : `<p class="hint">${T(`Saran: upscale ${sc}× supaya mendekati 300 DPI sebelum dibuat raster.`, `Tip: upscale ${sc}× to get close to 300 DPI before making the raster.`)}</p><button class="btn btn-secondary btn-block" id="resUp">${icon('expand', 'i i-sm')}${T(`Upscale gambar ini · 1 kredit`, `Upscale this image · 1 credit`)}</button>`);
+    const up = $('resUp');
+    if (up) up.onclick = () => {
+      els.cOrig.toBlob((b) => { if (!b) return; giveHandoff(new File([b], `${S.name}.png`, { type: 'image/png' })); location.hash = 'upscale'; }, 'image/png');
+    };
+  }
+  $('resWidth').value = String(store.get('print_width_cm', 25));
+  $('resWidth').addEventListener('change', () => { const v = Number($('resWidth').value); const w = v > 0 ? Math.min(200, v) : 25; $('resWidth').value = String(w); store.set('print_width_cm', w); resUi(); });
 
   // ---------- upload ----------
   function loadFile(f) {

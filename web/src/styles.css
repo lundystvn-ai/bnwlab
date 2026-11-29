@@ -763,3 +763,8 @@ a.card.feat:hover .open .i{transform:translateX(3px)}
 .hero-alt{margin:6px 0 0;color:var(--color-text-muted)}
 .linklike{background:none;border:0;padding:0;font:inherit;color:var(--color-accent-text);text-decoration:underline;cursor:pointer}
 @media (prefers-reduced-motion:reduce){a.card.feat,.open .i{transition:none}a.card.feat:hover{transform:none}}
+
+/* ---- Halftone editor: resolution check ---- */
+.res-box{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:1px solid var(--color-border)}
+.res-box .ck-item{margin:0}
+.res-box .hint{margin:0}
