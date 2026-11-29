@@ -17,7 +17,7 @@ export function mount(host) {
     <div class="page-head"><div><h1>${L('Riwayat pembelian kredit', 'Credit purchase history')}</h1><p>${L('Semua pembelian kredit lewat QRIS dan statusnya.', 'All your QRIS credit purchases and their status.')}</p></div>
       <div class="row"><button class="btn btn-secondary" id="cRefresh">${icon('refresh', 'i i-sm')}${L('Muat ulang', 'Reload')}</button><button class="btn btn-primary" id="cTopup">${icon('plus', 'i i-sm')}${L('Isi kredit', 'Top up')}</button></div></div>
     <div class="metrics m3" style="margin-bottom:16px">
-      <div class="metric"><div class="label">${L('Saldo sekarang', 'Current balance')}</div><div class="value" id="cBal">${num(state.credits)}</div></div>
+      <div class="metric"><div class="label">${L('Saldo sekarang', 'Current balance')}</div><div class="value coin-val"><svg class="coin coin-md" aria-hidden="true"><use href="#i-credit"/></svg><span id="cBal">${num(state.credits)}</span></div></div>
       <div class="metric"><div class="label">${L('Total kredit dibeli', 'Total credits bought')}</div><div class="value" id="cBought">-</div></div>
       <div class="metric"><div class="label">${L('Total dibayar', 'Total paid')}</div><div class="value" id="cPaid">-</div></div>
     </div>

@@ -169,7 +169,7 @@ export function pricing() {
       ${p.populer ? `<span class="p-ribbon">${L('Terlaris', 'Most popular')}</span>` : ''}
       <div class="p-head"><b class="p-name">${esc(pkgName(p))}</b><span class="p-note">${esc(pkgNote(p))}</span></div>
       <div class="amt">${rupiah(p.harga)}</div>
-      <div class="p-credits">${b ? `<s>${p.kredit}</s><b>${p.kredit + b}</b>` : `<b>${p.kredit}</b>`}<span>${L('kredit', 'credits')}</span></div>
+      <div class="p-credits"><svg class="coin coin-lg" aria-hidden="true"><use href="#i-credit"/></svg>${b ? `<s>${p.kredit}</s><b>${p.kredit + b}</b>` : `<b>${p.kredit}</b>`}<span>${L('kredit', 'credits')}</span></div>
       ${b ? `<div class="p-bonus"><i></i>+${b} ${L('bonus akun baru', 'new-account bonus')}</div>` : ''}
       <div class="p-per">${L(`${rupiah(Math.round(p.harga / p.kredit))} per kredit`, `${rupiah(Math.round(p.harga / p.kredit))} per credit`)}${save(p) ? ` · <b class="save">${L('hemat', 'save')} ${save(p)}%</b>` : ''}</div>
       <div class="p-use">${L(`± ${Math.floor((p.kredit + b) / 2)} desain Raster/Knockout`, `± ${Math.floor((p.kredit + b) / 2)} Raster/Knockout designs`)}</div>

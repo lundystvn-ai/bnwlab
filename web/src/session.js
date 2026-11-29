@@ -354,7 +354,7 @@ export async function topupDialog(reason = '', opts = {}) {
   openModal(`
     <h3>${L('Isi kredit', 'Top up credits')}</h3>
     ${reason ? `<p class="muted">${esc(reason)}</p>` : ''}
-    <div class="wallet-now">${L(`Saldo sekarang <b class="mono">${state.credits}</b> kredit`, `Current balance <b class="mono">${state.credits}</b> credits`)}</div>
+    <div class="wallet-now"><svg class="coin" aria-hidden="true"><use href="#i-credit-sm"/></svg>${L(`Saldo sekarang <b class="mono">${state.credits}</b> kredit`, `Current balance <b class="mono">${state.credits}</b> credits`)}</div>
     ${waiting.length ? notice(L(`${waiting.length} pembayaran menunggu konfirmasi admin (${waiting.map((p) => rupiah(p.jumlah)).join(', ')}). Kredit masuk otomatis setelah dicek.`, `${waiting.length} payment(s) waiting for admin confirmation (${waiting.map((p) => rupiah(p.jumlah)).join(', ')}). Credits are added once checked.`), 'warn') : ''}
     ${openVa.map((p) => `<div class="va-open"><span class="small">${L(`Transfer belum selesai: <b>${rupiah(p.jumlah + (p.biaya || 0))}</b> ke ${esc(bankName(p.va_bank))} VA`, `Unfinished transfer: <b>${rupiah(p.jumlah + (p.biaya || 0))}</b> to ${esc(bankName(p.va_bank))} VA`)}</span><button class="btn btn-secondary btn-sm" data-va="${esc(p.id)}">${L('Lihat nomor', 'Show number')}</button></div>`).join('')}
     ${welcomeBanner()}
@@ -362,7 +362,7 @@ export async function topupDialog(reason = '', opts = {}) {
       <button class="pack pack-btn${p.populer ? ' pop' : ''}" data-pack="${esc(p.id)}" role="listitem">
         <span class="pk-main">
           <span class="pk-top"><b class="pack-name">${esc(pkgName(p))}</b>${p.populer ? `<span class="badge b-accent">${L('Terlaris', 'Most popular')}</span>` : ''}</span>
-          <span class="pk-credits">${bn ? `<b>${p.kredit + bn}</b> ${L('kredit', 'credits')} <s>${p.kredit}</s> <i class="pk-bonus">+${bn} bonus</i>` : `<b>${p.kredit}</b> ${L('kredit', 'credits')}`}</span>
+          <span class="pk-credits"><svg class="coin" aria-hidden="true"><use href="#i-credit-sm"/></svg>${bn ? `<b>${p.kredit + bn}</b> ${L('kredit', 'credits')} <s>${p.kredit}</s> <i class="pk-bonus">+${bn} bonus</i>` : `<b>${p.kredit}</b> ${L('kredit', 'credits')}`}</span>
           <span class="pk-meta">${L(`${rupiah(Math.round(p.harga / p.kredit))} per kredit`, `${rupiah(Math.round(p.harga / p.kredit))} per credit`)} · ${esc(pkgNote(p))}</span>
         </span>
         <b class="pack-price">${rupiah(p.harga)}</b>

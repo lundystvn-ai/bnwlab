@@ -783,3 +783,10 @@ a.card.feat:hover .open .i{transform:translateX(3px)}
 .tut-row input{height:36px;padding:0 10px;border:1px solid var(--color-border-input);border-radius:var(--radius-sm);background:var(--color-bg);color:var(--color-text);font-size:var(--text-sm);min-width:0}
 .tut-row input:focus{outline:2px solid var(--color-focus);outline-offset:0;border-color:transparent}
 @media (max-width:420px){body.is-admin .tut-btn{display:none}}
+
+/* Credit coin (BNW Lab credit mark) */
+.coin{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
+.coin-md{width:26px;height:26px;vertical-align:-4px}
+.coin-lg{width:28px;height:28px;align-self:center}
+.coin-val{display:flex;align-items:center;gap:8px}
+.pk-credits .coin,.wallet-now .coin{margin-right:6px}
