@@ -24,6 +24,7 @@ export function mount(host) {
       <button role="tab" data-tab="unduhan">Riwayat unduhan</button>
       <button role="tab" data-tab="qris">QRIS &amp; notifikasi</button>
       <button role="tab" data-tab="ai">Redraw AI</button>
+      <button role="tab" data-tab="tutorial">Tutorial</button>
       <button role="tab" data-tab="koneksi">Akun BigJPG</button>
     </nav>
     <div id="admBody"></div>
@@ -40,6 +41,7 @@ export function mount(host) {
     if (tab === 'qris') return qris();
     if (tab === 'support') return support();
     if (tab === 'ai') return aiTab();
+    if (tab === 'tutorial') return tutorialTab();
     if (tab === 'unduhan') { const m = await import('./history.js'); const box = document.createElement('div'); body().replaceChildren(box); settingsUnmount = m.mount(box, { embedded: true }) || null; return; }
     if (tab === 'koneksi') { const m = await import('./settings.js'); const box = document.createElement('div'); body().replaceChildren(box); settingsUnmount = m.mount(box, { embedded: true }) || null; }
   }
@@ -133,6 +135,40 @@ export function mount(host) {
       const { error: e2 } = await db.rpc('admin_set_usage_quota', { p_gb: q });
       if (e2) { toast(e2.message); return; }
       toast('Kuota pemantau diperbarui.'); usageBox(box);
+    };
+  }
+
+  // Tutorial videos: one Instagram Reel / YouTube link per tool → "Tutorial" button in the header of that tool.
+  async function tutorialTab() {
+    const { TUTORIAL_TOOLS, cleanVideoUrl } = await import('./tutorial.js');
+    const cur = cfg.tutorials || {};
+    body().innerHTML = `<div class="card stack">
+      <div><h3 style="margin:0 0 4px;font-size:var(--text-base)">Video tutorial per alat</h3>
+        <p class="small muted" style="margin:0">Tempel link Reel Instagram atau video YouTube. Alat yang sudah punya link akan menampilkan tombol <b>▶ Tutorial</b> di bagian atas, yang membuka video di tab baru. Kosongkan untuk menyembunyikan tombolnya.</p></div>
+      <div class="tut-rows">${TUTORIAL_TOOLS.map(([k, name]) => `<label class="tut-row"><span>${esc(name)}</span>
+        <input class="input" data-tut="${k}" value="${esc(cur[k] || '')}" placeholder="https://www.instagram.com/reel/…" inputmode="url" autocomplete="off" spellcheck="false">
+        <a class="btn btn-quiet" data-tut-open="${k}" target="_blank" rel="noopener" ${cur[k] ? `href="${esc(cur[k])}"` : 'hidden'}>Buka</a></label>`).join('')}</div>
+      <div id="tutMsg" aria-live="polite"></div>
+      <div class="row"><span class="grow"></span><button class="btn btn-primary" id="tutSave">Simpan</button></div>
+      <p class="xs subtle" style="margin:0">Link Instagram dari tombol Bagikan → Salin tautan boleh langsung ditempel; kode pelacak seperti <span class="mono">?igsh=…</span> dibuang otomatis. Belum punya video? Biarkan kosong dulu.</p>
+    </div>`;
+    $('tutSave').onclick = async () => {
+      const out = {}, bad = [];
+      for (const inp of body().querySelectorAll('[data-tut]')) {
+        const raw = inp.value.trim();
+        if (!raw) { inp.removeAttribute('aria-invalid'); continue; }
+        const url = cleanVideoUrl(raw);
+        if (!url) { bad.push(TUTORIAL_TOOLS.find(([k]) => k === inp.dataset.tut)[1]); inp.setAttribute('aria-invalid', 'true'); continue; }
+        inp.removeAttribute('aria-invalid'); inp.value = url; out[inp.dataset.tut] = url;
+      }
+      if (bad.length) { $('tutMsg').innerHTML = notice(`Link untuk <b>${esc(bad.join(', '))}</b> bukan link Reel/postingan Instagram atau video YouTube.`, 'error'); return; }
+      const b = $('tutSave'); b.disabled = true;
+      const { error } = await db.rpc('admin_set_setting', { p_key: 'tutorials', p_value: JSON.stringify(out) });
+      b.disabled = false;
+      if (error) { $('tutMsg').innerHTML = notice(esc(error.message), 'error'); return; }
+      cfg.tutorials = out;
+      body().querySelectorAll('[data-tut-open]').forEach((a) => { const u = out[a.dataset.tutOpen]; a.hidden = !u; if (u) a.href = u; });
+      $('tutMsg').innerHTML = notice(`Tersimpan. ${Object.keys(out).length} dari ${TUTORIAL_TOOLS.length} alat sudah punya video.`, 'ok');
     };
   }
 
@@ -591,7 +627,7 @@ export function mount(host) {
     };
   }
 
-  const first = ['ringkasan', 'pengunjung', 'pembayaran', 'pengguna', 'support', 'unduhan', 'qris', 'ai', 'koneksi'].includes(tabFromHash()) ? tabFromHash() : 'ringkasan';
+  const first = ['ringkasan', 'pengunjung', 'pembayaran', 'pengguna', 'support', 'unduhan', 'qris', 'ai', 'tutorial', 'koneksi'].includes(tabFromHash()) ? tabFromHash() : 'ringkasan';
   show(first);
   badge();
   return () => { alive = false; settingsUnmount?.(); };

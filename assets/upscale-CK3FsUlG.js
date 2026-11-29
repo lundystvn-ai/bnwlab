@@ -1,4 +1,4 @@
-import{i as w,L as e,j as k,$ as n,a as f,x as C,p as V,e as c,n as I,d as $,y as ee,f as U,l as W,m as z,w as ae,k as H,z as te,b as se,r as ie,u as re}from"./index-BTk6KYYh.js";const Y="bigjpg-inputs",N="bigjpg-upscale",ne=360,le=[["-1",e("Tidak ada","None")],["0",e("Rendah","Low")],["1",e("Sedang","Medium")],["2",e("Tinggi","High")],["3",e("Tertinggi","Highest")]];let F=null;function ce(){return F?(F(),!0):!1}function de(J){let L={2:1,4:1,8:1,16:1},M=null,b=!0,g=null,B=0;J.innerHTML=`
+import{i as w,L as e,j as k,$ as n,a as f,x as C,p as V,e as c,n as I,d as $,y as ee,f as U,l as W,m as z,w as ae,k as H,z as te,b as se,r as ie,u as re}from"./index-Bc5UerUI.js";const Y="bigjpg-inputs",N="bigjpg-upscale",ne=360,le=[["-1",e("Tidak ada","None")],["0",e("Rendah","Low")],["1",e("Sedang","Medium")],["2",e("Tinggi","High")],["3",e("Tertinggi","Highest")]];let F=null;function ce(){return F?(F(),!0):!1}function de(J){let L={2:1,4:1,8:1,16:1},M=null,b=!0,g=null,B=0;J.innerHTML=`
   <div class="ws">
     <section class="ws-view up-view">
       <label class="dropzone up-drop" id="upDrop" tabindex="0">

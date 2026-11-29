@@ -4,6 +4,7 @@ import { db, onAfterInvoke, invoke } from './supa.js';
 import { cfg, IG_DM } from './config.js';
 import { $, esc, rupiah, openModal, closeModal, notice, icon } from './util.js';
 import { leakedCount, leakedMessage } from './pwned.js';
+import { parseTutorials } from './tutorial.js';
 import { L, tr, pkgName, pkgNote } from './i18n.js';
 
 export const state = {
@@ -338,6 +339,7 @@ export async function loadSettings() {
     if (r.key === 'promo_welcome_pct') cfg.promoPct = Number(r.value) || 0;
     if (r.key === 'promo_welcome_hours') cfg.promoHours = Number(r.value) || 24;
     if (r.key === 'ai_enabled') cfg.aiEnabled = r.value === '1';
+    if (r.key === 'tutorials') cfg.tutorials = parseTutorials(r.value);
     if (r.key === 'ai_prices') { try { const p = JSON.parse(r.value); if (p?.cost?.['2K'] && p?.revise?.['2K']) cfg.aiPrices = p; } catch {} }
   }
 }

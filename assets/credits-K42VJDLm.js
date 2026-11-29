@@ -1,4 +1,4 @@
-import{L as t,i as b,k as n,a as c,$ as i,z as f,t as y,A as T,d as v,n as C,e as s,B as h,l as x,C as B,h as p,D as _}from"./index-BTk6KYYh.js";const w={paid:[t("Berhasil","Paid"),"b-success"],failed:[t("Ditolak","Rejected"),"b-danger"],expired:[t("Dibatalkan","Cancelled"),""]};function L(g){let l=!0;g.innerHTML=`
+import{L as t,i as b,k as n,a as c,$ as i,z as f,t as y,A as T,d as v,n as C,e as s,B as h,l as x,C as B,h as p,D as _}from"./index-Bc5UerUI.js";const w={paid:[t("Berhasil","Paid"),"b-success"],failed:[t("Ditolak","Rejected"),"b-danger"],expired:[t("Dibatalkan","Cancelled"),""]};function L(g){let l=!0;g.innerHTML=`
   <div class="page"><div class="page-in" style="max-width:880px">
     <div class="page-head"><div><h1>${t("Riwayat pembelian kredit","Credit purchase history")}</h1><p>${t("Semua pembelian kredit lewat QRIS dan statusnya.","All your QRIS credit purchases and their status.")}</p></div>
       <div class="row"><button class="btn btn-secondary" id="cRefresh">${b("refresh","i i-sm")}${t("Muat ulang","Reload")}</button><button class="btn btn-primary" id="cTopup">${b("plus","i i-sm")}${t("Isi kredit","Top up")}</button></div></div>

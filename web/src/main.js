@@ -8,6 +8,7 @@ import { giveCheckSample } from './handoff.js';
 import { lang, L, setLang } from './i18n.js';
 import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
+import { syncTutorialButton } from './tutorial.js';
 
 
 // After a new deploy, a tab opened earlier still points at renamed chunks. Reload once to pick up the new build.
@@ -54,6 +55,7 @@ export function go(route) {
 
 async function render() {
   let route = routeFromHash();
+  syncTutorialButton(route);
   if (route === 'pengaturan') { history.replaceState(null, '', '#admin/koneksi'); route = 'admin'; }
   if (route === 'riwayat') { history.replaceState(null, '', '#kredit'); route = 'kredit'; }
   track(route);

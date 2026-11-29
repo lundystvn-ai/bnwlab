@@ -768,3 +768,18 @@ a.card.feat:hover .open .i{transform:translateX(3px)}
 .res-box{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:1px solid var(--color-border)}
 .res-box .ck-item{margin:0}
 .res-box .hint{margin:0}
+/* Header: tutorial video for the current tool */
+.tut-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--color-brand-m) 55%,var(--color-border));color:var(--color-text);text-decoration:none;font-size:var(--text-sm);font-weight:600;white-space:nowrap}
+.tut-btn .i{color:var(--color-brand-m)}
+.tut-btn:hover{background:color-mix(in srgb,var(--color-brand-m) 12%,transparent)}
+.tut-btn[hidden]{display:none}
+@media (max-width:600px){.tut-btn{width:30px;height:30px;padding:0;justify-content:center;border-radius:50%}}
+/* Admin → Tutorial */
+.tut-rows{display:grid;gap:8px}
+.tut-row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:10px;align-items:center}
+.tut-row>span{font-weight:600;font-size:var(--text-sm)}
+.tut-row input[aria-invalid=true]{border-color:var(--color-danger)}
+@media (max-width:600px){.tut-row{grid-template-columns:1fr auto}.tut-row>span{grid-column:1/-1}}
+.tut-row input{height:36px;padding:0 10px;border:1px solid var(--color-border-input);border-radius:var(--radius-sm);background:var(--color-bg);color:var(--color-text);font-size:var(--text-sm);min-width:0}
+.tut-row input:focus{outline:2px solid var(--color-focus);outline-offset:0;border-color:transparent}
+@media (max-width:420px){body.is-admin .tut-btn{display:none}}
