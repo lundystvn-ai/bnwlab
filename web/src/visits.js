@@ -71,8 +71,8 @@ export function renderVisits(box, isAlive) {
     const { data, error } = await db.rpc('admin_visit_stats', { p_days: days });
     if (!isAlive()) return;
     if (error) { box.innerHTML = notice(/admin_visit_stats/.test(error.message) ? 'Fitur pengunjung belum aktif di database.' : esc(error.message), 'error'); return; }
-    const evRes = await db.rpc('admin_event_funnel', { p_days: 7 }).catch(() => ({}));
-    const events = Array.isArray(evRes.data) ? evRes.data : null;
+    let events = null;   // optional table: a failure here must never block the page
+    try { const evRes = await db.rpc('admin_event_funnel', { p_days: 7 }); if (Array.isArray(evRes?.data)) events = evRes.data; } catch { events = null; }
     if (!isAlive()) return;
     const s = data.summary, p = data.previous;
     const conv = s.visitors ? ((s.signups / s.visitors) * 100).toFixed(1).replace('.', ',') + '%' : '–';
