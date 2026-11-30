@@ -27,16 +27,16 @@ let pageApi = null;
 // Four clearly different jobs, ordered from "change as little as possible" to "pull the design off a photo".
 // [id, name, best for, how much changes (1 little … 3 a lot, 0 special), what happens]
 const STYLES = () => [
-  ['rapikan', L('Perbaiki gambar pecah', 'Fix a broken image'), L('Foto, desain penuh warna dan gradasi', 'Photos, full-colour designs with gradients'), 1,
+  ['rapikan', L('Pertajam gambar buram', 'Sharpen a blurry image'), L('Gambar buram, pecah, atau kecil. Warna & gradasi tetap', 'Blurry, broken or small images. Colours & gradients stay'), 1,
     L('Gambar tetap sama persis. AI hanya membuang buram, pecah, dan kotak-kotak JPG supaya tajam seperti file asli.', 'The picture stays exactly the same. The AI only removes blur, breakup and JPEG blocks so it looks like a sharp original.')],
-  ['tajam', L('Gambar ulang bersih', 'Clean redraw'), L('Logo, kartun, tulisan yang garisnya bergerigi', 'Logos, cartoons, lettering with jagged lines'), 2,
+  ['tajam', L('Gambar ulang garis rapi', 'Redraw with clean lines'), L('Logo, kartun, tulisan yang garisnya bergerigi', 'Logos, cartoons, lettering with jagged lines'), 2,
     L('AI menggambar ulang dari awal dengan garis dan tepi tegas. Bentuk dan warna sama, tapi detail kecil bisa sedikit berbeda.', 'The AI redraws it from scratch with crisp lines and edges. Same shapes and colours, but small details can differ slightly.')],
-  ['flat', L('Warna rata (siap sablon/vektor)', 'Flat colours (screen-print/vector)'), L('Desain yang mau dijadikan SVG atau sablon', 'Designs headed for SVG or screen printing'), 3,
+  ['flat', L('Ubah jadi warna polos', 'Turn into flat colours'), L('Desain bergradasi yang mau dijadikan SVG atau sablon', 'Designs with gradients headed for SVG or screen printing'), 3,
     L('Gradasi, bayangan, dan tekstur dihilangkan, jadi blok warna rata (±8 warna). Paling enak dilanjutkan ke Vektor.', 'Gradients, shadows and textures are removed, leaving flat colour blocks (±8 colours). Best followed by Vector.')],
-  ['kaos', L('Ambil desain dari foto kaos', 'Take the design off a shirt photo'), L('Foto kaos, jaket, totebag, atau mockup', 'Photos of shirts, jackets, tote bags or mockups'), 0,
+  ['kaos', L('Ambil sablon dari foto', 'Pull the print off a photo'), L('Foto orang pakai kaos, jaket, totebag, atau mockup', 'Photos of people wearing shirts, jackets, tote bags or mockups'), 0,
     L('AI mengambil desain yang tercetak saja: diluruskan, tanpa kain, lipatan, orang, atau latar. Bagian yang tertutup lipatan dilengkapi AI, jadi cek dulu. Hasil terbaik dari foto lurus dari depan dan terang.', 'The AI takes only the printed design: straightened, without fabric, folds, people or background. Parts hidden by folds are filled in by the AI, so check it. Best from a bright, straight-on photo.')],
 ];
-const LEVEL = () => [L('Khusus', 'Special'), L('Perubahan sedikit', 'Small change'), L('Perubahan sedang', 'Medium change'), L('Perubahan banyak', 'Big change')];
+const LEVEL = () => [L('Khusus foto', 'Photos only'), L('Perubahan sedikit', 'Small change'), L('Perubahan sedang', 'Medium change'), L('Perubahan banyak', 'Big change')];
 
 // Adjustments the customer can tick (the server holds the matching AI instructions).
 const FIXES = () => [
@@ -171,7 +171,7 @@ export function mount(host) {
         <button class="ai-style" role="radio" data-style="${id}" aria-checked="${A.style === id}">
           <span class="ai-style-top"><b>${esc(name)}</b><span class="ai-lvl" data-l="${lvl}">${lvl ? '<i></i><i></i><i></i>' : ''}${esc(LEVEL()[lvl])}</span></span>
           <span class="xs muted">${esc(L('Untuk: ', 'For: ') + forWhat)}</span></button>`).join('')}</div>
-      <p class="ai-style-say small">${esc(STYLES().find((x) => x[0] === A.style)?.[4] || '')}${A.style !== 'kaos' ? `<span class="ai-style-tip xs">${esc(L('Fotonya kaos yang dipakai orang, digantung, atau mockup? Pilih "Ambil desain dari foto kaos" supaya yang diambil hanya desainnya.', 'Is it a photo of a worn or hanging shirt, or a mockup? Choose "Take the design off a shirt photo" so only the design is kept.'))}</span>` : ''}</p>
+      <p class="ai-style-say small">${esc(STYLES().find((x) => x[0] === A.style)?.[4] || '')}${A.style !== 'kaos' ? `<span class="ai-style-tip xs">${esc(L('Fotonya kaos yang dipakai orang, digantung, atau mockup? Pilih "Ambil sablon dari foto" supaya yang diambil hanya desainnya.', 'Is it a photo of a worn or hanging shirt, or a mockup? Choose "Pull the print off a photo" so only the design is kept.'))}</span>` : ''}</p>
       <div class="vec-field"><label>${L('Resolusi hasil', 'Output size')}</label>
         <div class="seg" role="radiogroup" id="aiSize"><button role="radio" data-size="2K" aria-checked="${A.size === '2K'}">2K · ${PRICE.cost['2K']} ${L('kredit', 'credits')}</button><button role="radio" data-size="4K" aria-checked="${A.size === '4K'}">4K · ${PRICE.cost['4K']} ${L('kredit', 'credits')}</button></div>
         <p class="hint">${A.size === '2K' ? L('±2048 px: cukup untuk logo dan desain dada (±17 cm di 300 dpi).', '±2048 px: enough for logos and chest prints (±17 cm at 300 dpi).') : L('±4096 px: untuk desain punggung atau A3 (±35 cm di 300 dpi). Kalau AI hanya menghasilkan ukuran lebih kecil, selisih kredit dikembalikan.', '±4096 px: for back prints or A3 (±35 cm at 300 dpi). If the AI returns a smaller image, the difference is refunded.')}</p></div>

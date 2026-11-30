@@ -114,8 +114,8 @@ function redrawPromo() {
   const uses = [
     ['expand', L('Gambar pecah &amp; buram', 'Broken &amp; blurry images'), L('Hasil screenshot, kiriman WA, atau file kecil jadi tajam. Warna dan gradasi tetap.', 'Screenshots, WhatsApp images or tiny files made sharp. Colours and gradients stay.')],
     ['pen', L('Logo &amp; tulisan bergerigi', 'Jagged logos &amp; lettering'), L('Garis dan huruf digambar ulang rapi, ejaan tetap sama.', 'Lines and letters redrawn cleanly, same spelling.')],
-    ['halftone', L('Warna rata siap sablon', 'Flat colour, screen-print ready'), L('Gradasi dirapikan jadi blok warna, mudah dijadikan vektor.', 'Gradients turned into clean colour blocks, easy to vectorise.')],
-    ['shirt', L('Ambil desain dari foto kaos', 'Pull a design off a shirt photo'), L('Pelanggan cuma punya foto kaosnya? AI ambil desainnya saja, tanpa kain, lipatan, dan orang.', 'Customer only has a photo of the shirt? The AI keeps just the design: no fabric, folds or person.')],
+    ['halftone', L('Ubah jadi warna polos', 'Turn into flat colours'), L('Gradasi dirapikan jadi blok warna, mudah dijadikan vektor.', 'Gradients turned into clean colour blocks, easy to vectorise.')],
+    ['shirt', L('Ambil sablon dari foto kaos', 'Pull the print off a shirt photo'), L('Pelanggan cuma punya foto kaosnya? AI ambil desainnya saja, tanpa kain, lipatan, dan orang.', 'Customer only has a photo of the shirt? The AI keeps just the design: no fabric, folds or person.')],
   ];
   return `
     <section class="section redraw" id="redraw" aria-labelledby="redrawTitle">
@@ -145,7 +145,7 @@ function redrawPromo() {
             <div class="split" id="rdSplit"><button class="knob" id="rdKnob" role="slider" aria-label="${L('Bandingkan foto kaos dan hasil AI', 'Compare shirt photo and AI result')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52">${icon('lr')}</button></div>
             <span class="redraw-src"><img src="/redraw-photo-thumb.webp" width="240" height="360" alt="" loading="lazy">${L('Foto asli', 'Original')}</span>
           </div>
-          <figcaption>${L('Contoh asli: foto kaos dari WhatsApp → gaya "Ambil desain dari foto kaos". Geser garis untuk membandingkan. Kotak-kotak = bagian transparan.', 'Real example: a WhatsApp shirt photo → "pull design from shirt photo" style. Drag the line to compare. Checkerboard = transparent area.')}</figcaption>
+          <figcaption>${L('Contoh asli: foto kaos dari WhatsApp → gaya "Ambil sablon dari foto". Geser garis untuk membandingkan. Kotak-kotak = bagian transparan.', 'Real example: a WhatsApp shirt photo → "Pull the print off a photo" style. Drag the line to compare. Checkerboard = transparent area.')}</figcaption>
         </figure>
       </div>
     </section>`;
