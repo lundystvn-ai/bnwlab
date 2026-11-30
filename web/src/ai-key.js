@@ -63,6 +63,48 @@ export function removeKey(px, w, h, mode, opts = {}) {
   if (inner) { const tIn = Math.round(t0 * 0.7); for (let p = 0; p < n; p++) if (!bg[p] && dist(px, p * 4, key) <= tIn) bg[p] = 1; }
   for (let p = 0; p < n; p++) if (bg[p]) { const k = p * 4; if (px[k + 3]) cleared++; px[k + 3] = 0; }
 
+  // Wider spill clean-up: the AI blends the design into the key over several pixels (more at 4K), so a thin
+  // green (or magenta) halo can sit further in than the 2-pixel band above. Every visible pixel within
+  // `reach` pixels of the removed background loses the key colour it carries; colours themselves stay.
+  const reach = Math.max(10, Math.round(Math.max(w, h) / 200)), depth = new Uint8Array(n);
+  let dh = 0, dt = 0;
+  for (let p = 0; p < n; p++) if (!px[p * 4 + 3]) { depth[p] = 1; queue[dt++] = p; }
+  while (dh < dt) {
+    const p = queue[dh++], d = depth[p], x = p % w;
+    if (d > reach) continue;
+    const go = (q) => { if (depth[q]) return; depth[q] = d + 1; queue[dt++] = q; };
+    if (x) go(p - 1); if (x < w - 1) go(p + 1); if (p >= w) go(p - w); if (p < n - w) go(p + w);
+  }
+  // Edge decontamination: an edge pixel is a mix of the colour just inside it and the key. Take that inner colour
+  // from neighbours one step further in (already cleaned, since we walk inwards-out), work out how much of the
+  // pixel is key, then remove the key and make it that much transparent. This turns olive fringes on red and
+  // dark-green fringes on black back into clean red or black edges. A pixel that is not such a mix (a white
+  // outline next to black, say) is left alone.
+  // Colours are cleaned in place (so the next ring out reads clean neighbours); the new alpha waits in `alphaOut`.
+  const alphaOut = new Uint8Array(n);   // 0 = untouched, else 1 + 254·share of the pixel that is design
+  for (let i = dt - 1; i >= 0; i--) {
+    const p = queue[i], d = depth[p];
+    if (d <= 1 || d > reach + 1) continue;
+    const k = p * 4; if (!px[k + 3]) continue;
+    const x = p % w; let fr = 0, fg = 0, fb = 0, c = 0;
+    const take = (q) => { if ((depth[q] === 0 || depth[q] > d) && px[q * 4 + 3] > 200) { const j = q * 4; fr += px[j]; fg += px[j + 1]; fb += px[j + 2]; c++; } };
+    if (x) take(p - 1); if (x < w - 1) take(p + 1); if (p >= w) take(p - w); if (p < n - w) take(p + w);
+    if (!c) continue;
+    fr /= c; fg /= c; fb /= c;
+    const vr = fr - key[0], vg = fg - key[1], vb = fb - key[2], len = vr * vr + vg * vg + vb * vb;
+    if (len < 90 * 90) continue;                  // inner colour too close to the key to tell apart
+    const cr = px[k] - key[0], cg = px[k + 1] - key[1], cb = px[k + 2] - key[2];
+    const a = Math.max(0, Math.min(1, (cr * vr + cg * vg + cb * vb) / len));
+    const er = cr - a * vr, eg = cg - a * vg, eb = cb - a * vb;
+    if (er * er + eg * eg + eb * eb > 60 * 60) continue;   // not a key/inner mix: a real colour of its own
+    if (a >= 0.98) continue;
+    if (a < 0.04) { alphaOut[p] = 1; continue; }
+    const un = (v, kv) => Math.max(0, Math.min(255, Math.round((v - (1 - a) * kv) / a)));
+    px[k] = un(px[k], key[0]); px[k + 1] = un(px[k + 1], key[1]); px[k + 2] = un(px[k + 2], key[2]);
+    alphaOut[p] = 1 + Math.round(254 * a);
+  }
+  for (let p = 0; p < n; p++) if (alphaOut[p]) { const k = p * 4 + 3; px[k] = Math.round(px[k] * (alphaOut[p] - 1) / 254); }
+
   // Soft key: the AI often paints a green glow or gradient (around hair, where green meets a shirt) that is not
   // close enough to the flat key to be cut above. Measure how "key-coloured" each remaining pixel is, make it that
   // much transparent, and take the key colour back out of what is left. The key is chosen so the design itself has
@@ -74,6 +116,7 @@ export function removeKey(px, w, h, mode, opts = {}) {
     // inside the design, surrounded by other colours, is left alone.
     const amtOf = (p) => { const k = p * 4; return mode === 'green' ? px[k + 1] - Math.max(px[k], px[k + 2]) : Math.min(px[k], px[k + 2]) - px[k + 1]; };
     const near = new Uint8Array(n); let qh = 0, qt = 0;
+    const hi = Math.round(lo + 0.25 * (keyAmt - lo));
     const reach = (p) => { if (near[p] || !px[p * 4 + 3] || amtOf(p) <= lo) return; near[p] = 1; queue[qt++] = p; };
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
       if (px[p * 4 + 3]) continue;
@@ -81,10 +124,13 @@ export function removeKey(px, w, h, mode, opts = {}) {
     }
     while (qh < qt) { const p = queue[qh++], x = p % w; if (x) reach(p - 1); if (x < w - 1) reach(p + 1); if (p >= w) reach(p - w); if (p < n - w) reach(p + w); }
     for (let p = 0; p < n; p++) {
-      const k = p * 4; if (!px[k + 3] || !near[p]) continue;
+      const k = p * 4; if (!px[k + 3]) continue;
       const r = px[k], g = px[k + 1], b = px[k + 2];
       const amt = mode === 'green' ? g - Math.max(r, b) : Math.min(r, b) - g;
       if (amt <= lo) continue;
+      // Not touching the background: only clearly key-coloured specks (key left between strokes or inside
+      // small text), never a softer green that may belong to the design.
+      if (!near[p] && amt < hi) continue;
       const a = Math.min(1, (amt - lo) / (keyAmt - lo));
       if (a >= 0.97) { px[k + 3] = 0; cleared++; continue; }
       // un-mix: colour = (seen − a·key) / (1 − a)
@@ -113,6 +159,21 @@ export function removeKey(px, w, h, mode, opts = {}) {
     if (band[p] === 1) {
       const d = dist(px, k, key);
       if (d < t1) px[k + 3] = Math.min(px[k + 3], Math.round(255 * Math.max(0, d - t0) / (t1 - t0)));
+    }
+    if (mode === 'green') { const m = Math.max(px[k], px[k + 2]); if (px[k + 1] > m) px[k + 1] = m; }
+    else { const g = px[k + 1], m = Math.min(px[k], px[k + 2]); if (m > g) { px[k] -= m - g; px[k + 2] -= m - g; } }
+  }
+
+  // Last pass: anything near the edge that still carries key colour loses it (colours themselves stay).
+  // Away from the edge only clear key spill is touched (key trapped between strokes or in small text): the AI
+  // was told not to use the key colour in the design, and designs that do have it use the other key.
+  const spillMin = 20;
+  for (let p = 0; p < n; p++) {
+    const k = p * 4;
+    if (!px[k + 3]) continue;
+    if (!depth[p] || depth[p] > reach + 1) {
+      const amt = mode === 'green' ? px[k + 1] - Math.max(px[k], px[k + 2]) : Math.min(px[k], px[k + 2]) - px[k + 1];
+      if (amt <= spillMin) continue;
     }
     if (mode === 'green') { const m = Math.max(px[k], px[k + 2]); if (px[k + 1] > m) px[k + 1] = m; }
     else { const g = px[k + 1], m = Math.min(px[k], px[k + 2]); if (m > g) { px[k] -= m - g; px[k + 2] -= m - g; } }
