@@ -82,6 +82,17 @@ export function removeKey(px, w, h, mode, opts = {}) {
   // outline next to black, say) is left alone.
   // Colours are cleaned in place (so the next ring out reads clean neighbours); the new alpha waits in `alphaOut`.
   const alphaOut = new Uint8Array(n);   // 0 = untouched, else 1 + 254·share of the pixel that is design
+  // Small specks (spray dots, splatter, thin hairs) have no "inside" to take a colour from. For those, try the
+  // design's main colours instead and keep the one the pixel is a clean mix of (red + key = olive → red).
+  const palette = designPalette(px, w, h, key, depth, mode);
+  const mix = (k, fr, fg, fb) => {   // share of design colour F in pixel k, and how far it is from a pure F/key mix
+    const vr = fr - key[0], vg = fg - key[1], vb = fb - key[2], len = vr * vr + vg * vg + vb * vb;
+    if (len < 90 * 90) return null;                // colour too close to the key to tell apart
+    const cr = px[k] - key[0], cg = px[k + 1] - key[1], cb = px[k + 2] - key[2];
+    const a = Math.max(0, Math.min(1, (cr * vr + cg * vg + cb * vb) / len));
+    const er = cr - a * vr, eg = cg - a * vg, eb = cb - a * vb;
+    return { a, err: er * er + eg * eg + eb * eb };
+  };
   for (let i = dt - 1; i >= 0; i--) {
     const p = queue[i], d = depth[p];
     if (d <= 1 || d > reach + 1) continue;
@@ -89,14 +100,19 @@ export function removeKey(px, w, h, mode, opts = {}) {
     const x = p % w; let fr = 0, fg = 0, fb = 0, c = 0;
     const take = (q) => { if ((depth[q] === 0 || depth[q] > d) && px[q * 4 + 3] > 200) { const j = q * 4; fr += px[j]; fg += px[j + 1]; fb += px[j + 2]; c++; } };
     if (x) take(p - 1); if (x < w - 1) take(p + 1); if (p >= w) take(p - w); if (p < n - w) take(p + w);
-    if (!c) continue;
-    fr /= c; fg /= c; fb /= c;
-    const vr = fr - key[0], vg = fg - key[1], vb = fb - key[2], len = vr * vr + vg * vg + vb * vb;
-    if (len < 90 * 90) continue;                  // inner colour too close to the key to tell apart
-    const cr = px[k] - key[0], cg = px[k + 1] - key[1], cb = px[k + 2] - key[2];
-    const a = Math.max(0, Math.min(1, (cr * vr + cg * vg + cb * vb) / len));
-    const er = cr - a * vr, eg = cg - a * vg, eb = cb - a * vb;
-    if (er * er + eg * eg + eb * eb > 60 * 60) continue;   // not a key/inner mix: a real colour of its own
+    let m = c ? mix(k, fr / c, fg / c, fb / c) : null;
+    if (!m || m.err > 60 * 60) {
+      // Specks with no inside always try the palette; other pixels only when they visibly carry key colour.
+      // The fit must be tight, so a real colour of the design (orange, yellow) is never read as a mix.
+      const amt = mode === 'green' ? px[k + 1] - Math.max(px[k], px[k + 2]) : Math.min(px[k], px[k + 2]) - px[k + 1];
+      if (!c || amt > 0) {
+        let best = null;
+        for (const f of palette) { const t = mix(k, f[0], f[1], f[2]); if (t && (!best || t.err < best.err)) best = t; }
+        if (best && best.err <= 40 * 40) m = best;
+      }
+    }
+    if (!m || m.err > 60 * 60) continue;           // not a key/design mix: a real colour of its own
+    const a = m.a;
     if (a >= 0.98) continue;
     if (a < 0.04) { alphaOut[p] = 1; continue; }
     const un = (v, kv) => Math.max(0, Math.min(255, Math.round((v - (1 - a) * kv) / a)));
@@ -180,6 +196,34 @@ export function removeKey(px, w, h, mode, opts = {}) {
   }
 
   return { cleared, key };
+}
+
+// The design's main solid colours, read from pixels well away from the removed background (or deep inside a
+// shape) that carry no key colour. Used to clean small specks that have no inside of their own.
+// Black and white are always candidates: they are the commonest ink colours on a DTF print.
+function designPalette(px, w, h, key, depth, mode) {
+  const n = w * h, step = n > 4e6 ? 3 : n > 1e6 ? 2 : 1;
+  const bins = new Map();
+  for (let p = 0; p < n; p += step) {
+    const k = p * 4;
+    if (px[k + 3] < 250 || (depth[p] && depth[p] < 5)) continue;
+    const r = px[k], g = px[k + 1], b = px[k + 2];
+    const amt = mode === 'green' ? g - Math.max(r, b) : Math.min(r, b) - g;
+    if (amt > 10 || dist(px, k, key) < 120) continue;
+    const id = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    let e = bins.get(id); if (!e) bins.set(id, e = [0, 0, 0, 0]);
+    e[0] += r; e[1] += g; e[2] += b; e[3]++;
+  }
+  const sorted = [...bins.values()].sort((a, b) => b[3] - a[3]);
+  const total = sorted.reduce((s, e) => s + e[3], 0), min = Math.max(15, total * 0.002);
+  const out = [[0, 0, 0], [255, 255, 255]];
+  for (const e of sorted) {
+    if (e[3] < min || out.length >= 18) break;
+    const c = [e[0] / e[3], e[1] / e[3], e[2] / e[3]];
+    if (out.some((o) => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) < 36)) continue;
+    out.push(c);
+  }
+  return out;
 }
 
 // Crops fully transparent margins; returns the box or null when nothing is left.
