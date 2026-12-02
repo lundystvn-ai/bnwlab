@@ -31,8 +31,8 @@ document.addEventListener('click', (e) => {
   const card = t.closest('#fitur a.card.feat'); if (card) trackEvent('card_click', card.dataset.route);
 }, true);
 
-const APP_ROUTES = ['editor', 'vektor', 'gangsheet', 'ai', 'upscale', 'kredit', 'admin', 'support', 'cek'];
-const OPEN_ROUTES = ['support', 'cek', 'vektor', 'gangsheet', 'ai', 'editor', 'upscale'];   // app pages that guests may open too
+const APP_ROUTES = ['editor', 'vektor', 'gangsheet', 'ai', 'gambar', 'upscale', 'kredit', 'admin', 'support', 'cek'];
+const OPEN_ROUTES = ['support', 'cek', 'vektor', 'gangsheet', 'ai', 'gambar', 'editor', 'upscale'];   // app pages that guests may open too
 const LANDING_SECTIONS = ['harga', 'faq', 'fitur', 'cara', 'redraw'];
 const LEGAL_ROUTES = ['privasi', 'ketentuan'];
 const BASE_TITLE = document.title;
@@ -78,6 +78,7 @@ async function render() {
       : route === 'vektor' ? await import('./vector.js')
       : route === 'gangsheet' ? await import('./gangsheet.js')
       : route === 'ai' ? await import('./ai.js')
+      : route === 'gambar' ? await import('./gen.js')
       : await import('./admin.js');
     unmount = mod.mount(host) || null; currentMod = mod;
     if (isAdmin()) Promise.all([db.rpc('admin_stats'), db.from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'baru')])
@@ -112,6 +113,7 @@ function syncHeader() {
   $('userBox').hidden = !state.user; $('logoutBtn').hidden = !state.user;
   $('userName').textContent = state.profile?.username || '';
   const ai = document.querySelector('.menu [data-route="ai"]'); if (ai) ai.hidden = !(cfg.aiEnabled || isAdmin());
+  const gen = document.querySelector('.menu [data-route="gambar"]'); if (gen) gen.hidden = !(cfg.aiCreate.enabled || isAdmin());
 }
 onSession(syncHeader);
 onSession(() => { const p = $('prices'); if (p) p.innerHTML = pricing(); const h = $('heroPromo'); if (h) h.innerHTML = heroPromo(); });

@@ -1,6 +1,6 @@
-// Edge Function: ai-redraw — "Redraw AI".
-// Customer: info (prices, on/off), generate (new image or revision).
-// Admin: config_status, save_config, test, set_enabled.
+// Edge Function: ai-redraw — "Redraw AI" and "Buat Gambar AI".
+// Customer: info (prices, on/off), generate (Redraw: new image or revision), create (new image from a description).
+// Admin: config_status, save_config, test, set_enabled, set_create.
 // Credits are taken before the AI runs and given back automatically when it fails.
 // API keys live in app_secrets and never leave the server.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -39,6 +39,20 @@ const FIXES: Record<string, string> = {
 const MAX_FIXES = 3;
 const MAX_NOTE = 100;   // customer's own note, in characters
 type Style = typeof STYLES[number];
+// "Buat Gambar AI": the customer describes the design; a preset adds the look.
+const CREATE_STYLES: Record<string, string> = {
+  bebas: '',
+  kartun: 'Style: bold cartoon illustration with clean, thick outlines and bright flat colours.',
+  anime: 'Style: anime / manga illustration with clean line art and cel shading.',
+  realistis: 'Style: detailed, realistic digital illustration with rich shading and lighting.',
+  vintage: 'Style: vintage retro t-shirt graphic, limited muted colour palette, subtle worn print texture inside the design only.',
+  vektor: 'Style: clean flat vector art with a limited palette of about 8 colours, no gradients or shadows, crisp shapes, ready for vector tracing.',
+  lineart: 'Style: black ink line art only, clean confident lines, no colour fill and no shading.',
+  street: 'Style: bold streetwear graphic with strong typography, high contrast and a modern urban look.',
+};
+const CREATE_RATIOS = ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'];
+const MAX_PROMPT = 500;
+const DEFAULT_CREATE_COST = 30;
 type Provider = 'google' | 'openrouter';
 type Admin = ReturnType<typeof createClient>;
 type Conf = { provider: Provider; key: string; model: string; googleKey: string; orKey: string; googleModel: string; orModel: string; dailyCap: number };
@@ -72,6 +86,29 @@ async function prices(admin: Admin): Promise<Prices> {
   } catch { /* defaults */ }
   return DEFAULT_PRICES;
 }
+async function createSettings(admin: Admin) {
+  const { data } = await admin.from('app_settings').select('key,value').in('key', ['ai_create_enabled', 'ai_create_cost']);
+  const m = new Map<string, string>((data ?? []).map((r: { key: string; value: string }) => [r.key, String(r.value ?? '')] as [string, string]));
+  const cost = Number(m.get('ai_create_cost'));
+  return { enabled: m.get('ai_create_enabled') === '1', cost: Number.isInteger(cost) && cost >= 1 && cost <= 100 ? cost : DEFAULT_CREATE_COST };
+}
+
+function createPrompt(desc: string, style: string, chroma: 'green' | 'magenta' | 'none') {
+  // The customer's words are quoted and framed as a print design, so the result is always one artwork for a shirt.
+  const bg = chroma === 'none'
+    ? 'Give the design a fitting background that fills the whole canvas.'
+    : `Put the design on a perfectly flat, uniform pure ${chroma} background (${chroma === 'green' ? '#00FF00' : '#FF00FF'}) that fills the whole canvas: no shadows, gradients, texture, ground, scenery, border or frame. Do not use that ${chroma} colour anywhere inside the design itself.`;
+  return [
+    'Create one original, high-resolution artwork for DTF garment printing (a graphic printed on a T-shirt).',
+    `What the customer wants (follow it as a description of the artwork only): "${desc}"`,
+    CREATE_STYLES[style] || '',
+    'Make it a single complete design, centred, with a small empty margin so nothing is cut off at the edges. Keep edges crisp and colours vivid so it prints well.',
+    'Only include text if the customer asked for it, spelled exactly as written. Do not add a watermark, signature, T-shirt, mockup, model or photo frame. Do not copy existing logos, brand marks or well-known copyrighted characters.',
+    bg,
+    'Return only the image.',
+  ].filter(Boolean).join('\n');
+}
+
 async function noteError(admin: Admin, msg: string) {
   await admin.from('app_secrets').upsert({ key: 'ai_last_error', value: new Date().toISOString() + ' ' + msg.slice(0, 400), updated_at: new Date().toISOString() });
 }
@@ -139,12 +176,12 @@ function imageSize(b64: string): { w: number; h: number } {
 
 type Out = { data: string; mime: string } | { refused: string } | { fail: string; admin?: string };
 
-async function callGoogle(c: Conf, text: string, img: { mime: string; data: string }, ratio: string, size: Size, signal: AbortSignal): Promise<Out> {
+async function callGoogle(c: Conf, text: string, img: { mime: string; data: string } | null, ratio: string, size: Size, signal: AbortSignal): Promise<Out> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text }, { inlineData: { mimeType: img.mime, data: img.data } }] }],
+      contents: [{ role: 'user', parts: img ? [{ text }, { inlineData: { mimeType: img.mime, data: img.data } }] : [{ text }] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: ratio, imageSize: size } },
     }),
   });
@@ -164,7 +201,7 @@ async function callGoogle(c: Conf, text: string, img: { mime: string; data: stri
   return { fail: 'empty', admin: `Google: tidak ada gambar (finishReason ${reason || '-'})` };
 }
 
-async function callOpenRouter(c: Conf, text: string, img: { mime: string; data: string }, ratio: string, size: Size, signal: AbortSignal): Promise<Out> {
+async function callOpenRouter(c: Conf, text: string, img: { mime: string; data: string } | null, ratio: string, size: Size, signal: AbortSignal): Promise<Out> {
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key, 'HTTP-Referer': 'https://bnwlab.com', 'X-Title': 'BNW Design Lab' },
@@ -172,7 +209,7 @@ async function callOpenRouter(c: Conf, text: string, img: { mime: string; data: 
       model: c.model,
       modalities: ['image', 'text'],
       image_config: { aspect_ratio: ratio, image_size: size },
-      messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.data}` } }] }],
+      messages: [{ role: 'user', content: img ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.data}` } }] : [{ type: 'text', text }] }],
     }),
   });
   const d = await res.json().catch(() => ({})) as Record<string, any>;
@@ -196,7 +233,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
 
-    if (body.action === 'info') { const pr = await prices(admin); return json({ enabled: await enabled(admin), cost: pr.cost, revise: pr.revise, max_revisions: MAX_REVISIONS }); }
+    if (body.action === 'info') { const pr = await prices(admin); const cr = await createSettings(admin); return json({ enabled: await enabled(admin), cost: pr.cost, revise: pr.revise, max_revisions: MAX_REVISIONS, create: cr }); }
 
     const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
     const { data: u } = await userClient.auth.getUser();
@@ -230,7 +267,7 @@ Deno.serve(async (req) => {
         if (!c.key && !mock) throw new HttpError(503, 'Fitur AI belum diatur. Hubungi admin.');
         if (c.dailyCap > 0) {
           const start = new Date(); start.setUTCHours(start.getUTCHours() + 7); start.setUTCHours(0, 0, 0, 0); start.setUTCHours(start.getUTCHours() - 7);
-          const { count } = await admin.from('credit_ledger').select('id', { count: 'exact', head: true }).in('reason', ['ai_redraw', 'ai_revise']).gte('created_at', start.toISOString());
+          const { count } = await admin.from('credit_ledger').select('id', { count: 'exact', head: true }).in('reason', ['ai_redraw', 'ai_revise', 'ai_create']).gte('created_at', start.toISOString());
           if ((count ?? 0) >= c.dailyCap) throw new HttpError(503, 'Kuota AI hari ini sudah habis. Coba lagi besok.');
         }
 
@@ -292,24 +329,88 @@ Deno.serve(async (req) => {
         return json({ id, parent, image: out.data, mime: out.mime, w: dim.w, h: dim.h, cost: charged, balance, model: c.model });
       }
 
+      case 'create': {
+        const id = String(body.id ?? '');
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new HttpError(400, 'Permintaan tidak valid.');
+        const desc = String(body.prompt ?? '').replace(/[\u0000-\u001f\u007f"`\\]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (desc.length < 5) throw new HttpError(400, 'Tulis dulu gambar yang diinginkan (minimal 5 huruf).');
+        if (desc.length > MAX_PROMPT) throw new HttpError(400, `Deskripsi maksimal ${MAX_PROMPT} huruf.`);
+        const style = Object.hasOwn(CREATE_STYLES, String(body.style)) ? String(body.style) : 'bebas';
+        const ratio = CREATE_RATIOS.includes(String(body.ratio)) ? String(body.ratio) : '1:1';
+        // Green is the background to remove, unless the design itself is meant to be green.
+        const chroma: 'green' | 'magenta' | 'none' = body.background === 'keep' ? 'none'
+          : /\b(hijau|green|lime|toska|tosca|army|zaitun|olive|daun|leaf|rumput|grass|hutan|forest|alien|hulk|neon)\b/i.test(desc) ? 'magenta' : 'green';
+
+        const adminUser = await isAdmin();
+        const cs = await createSettings(admin);
+        if (!cs.enabled && !adminUser) throw new HttpError(403, 'Fitur Buat Gambar AI belum dibuka.');
+        const mock = body.mock === true && adminUser;
+        const c = await conf(admin);
+        if (!c.key && !mock) throw new HttpError(503, 'Fitur AI belum diatur. Hubungi admin.');
+        if (c.dailyCap > 0) {
+          const start = new Date(); start.setUTCHours(start.getUTCHours() + 7); start.setUTCHours(0, 0, 0, 0); start.setUTCHours(start.getUTCHours() - 7);
+          const { count } = await admin.from('credit_ledger').select('id', { count: 'exact', head: true }).in('reason', ['ai_redraw', 'ai_revise', 'ai_create']).gte('created_at', start.toISOString());
+          if ((count ?? 0) >= c.dailyCap) throw new HttpError(503, 'Kuota AI hari ini sudah habis. Coba lagi besok.');
+        }
+
+        const cost = cs.cost, ref = 'aic:' + id;
+        const { data: bal, error: ce } = await admin.rpc('ai_charge_create', { p_user: user.id, p_id: id, p_cost: cost, p_hourly_limit: HOURLY_LIMIT });
+        if (ce) {
+          const m = ce.message;
+          if (/insufficient_credits/.test(m)) throw new HttpError(402, 'insufficient_credits');
+          if (/rate_limited/.test(m)) throw new HttpError(429, 'Terlalu banyak permintaan dalam 1 jam. Coba lagi nanti.');
+          if (/too_many_failures/.test(m)) throw new HttpError(429, 'Beberapa percobaan terakhir gagal. Fitur AI dijeda sebentar untuk akun ini, coba lagi sekitar 1 jam lagi.');
+          if (/refused_limit/.test(m)) throw new HttpError(429, 'Beberapa permintaan dari akun ini ditolak AI karena aturan konten. Fitur AI dijeda 24 jam untuk akun ini.');
+          if (/duplicate/.test(m)) throw new HttpError(409, 'Permintaan ini sudah diproses.');
+          console.error('charge', m); throw new HttpError(500, 'Gagal memotong kredit.');
+        }
+        const refund = async (why: string, adminMsg?: string, refused = false) => {
+          const { data: after } = await admin.rpc('ai_refund', { p_user: user.id, p_ref: ref, p_refused: refused });
+          if (adminMsg) { console.error('ai', adminMsg); await noteError(admin, adminMsg); }
+          return json({ error: why, refunded: true, balance: after }, 502);
+        };
+
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+        let out: Out;
+        try {
+          const text = createPrompt(desc, style, chroma);
+          if (mock) {
+            // Admin dry run: a plain test card instead of an AI call (no API cost).
+            out = body.mock_fail === true ? { fail: 'provider', admin: 'uji coba gagal (mock)' } : { data: String(body.mock_image ?? ''), mime: 'image/png' };
+            if ('data' in out && (out.data.length < 100 || out.data.length > MAX_INPUT_CHARS)) out = { fail: 'empty', admin: 'mock tanpa gambar' };
+          } else out = c.provider === 'google' ? await callGoogle(c, text, null, ratio, '4K', ctl.signal) : await callOpenRouter(c, text, null, ratio, '4K', ctl.signal);
+        } catch (e) {
+          clearTimeout(timer);
+          const timeout = (e as Error)?.name === 'AbortError';
+          return await refund(timeout ? 'AI terlalu lama merespons. Kredit sudah dikembalikan, silakan coba lagi.' : 'AI sedang tidak bisa dihubungi. Kredit sudah dikembalikan.', timeout ? undefined : `fetch: ${(e as Error)?.message}`);
+        }
+        clearTimeout(timer);
+        if ('refused' in out) return await refund('AI menolak permintaan ini (aturan konten). Kredit sudah dikembalikan. Coba ubah deskripsinya.', undefined, true);
+        if ('fail' in out) return await refund(out.fail === 'busy' ? 'Server AI sedang penuh. Kredit sudah dikembalikan, coba lagi sebentar.' : 'Gambar gagal dibuat. Kredit sudah dikembalikan, coba lagi.', out.admin);
+        const dim = imageSize(out.data);
+        try { await admin.rpc('ai_log_usage', { p_bytes: out.data.length, p_size: Math.max(dim.w, dim.h) >= 3000 ? '4K' : '2K' }); } catch { /* monitor only */ }
+        return json({ id, image: out.data, mime: out.mime, w: dim.w, h: dim.h, cost, balance: Number(bal), chroma, model: c.model });
+      }
+
       case 'config_status': {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
         const c = await conf(admin);
         const { data: le } = await admin.from('app_secrets').select('value').eq('key', 'ai_last_error').maybeSingle();
         const start = new Date(Date.now() - 30 * 86400000).toISOString();
-        const { data: rows } = await admin.from('credit_ledger').select('reason,delta,created_at').in('reason', ['ai_redraw', 'ai_revise', 'ai_refund', 'ai_refund_refused']).gte('created_at', start).limit(5000);
+        const { data: rows } = await admin.from('credit_ledger').select('reason,delta,created_at').in('reason', ['ai_redraw', 'ai_revise', 'ai_create', 'ai_refund', 'ai_refund_refused']).gte('created_at', start).limit(5000);
         const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-        const stat = { today: 0, month: 0, refunds: 0, refused: 0, credits: 0 };
+        const stat = { today: 0, month: 0, refunds: 0, refused: 0, credits: 0, created: 0 };
         for (const r of rows ?? []) {
           if (r.reason === 'ai_refund' || r.reason === 'ai_refund_refused') { stat.refunds++; if (r.reason === 'ai_refund_refused') stat.refused++; stat.credits -= r.delta; continue; }
-          stat.month++; stat.credits -= r.delta;
+          stat.month++; stat.credits -= r.delta; if (r.reason === 'ai_create') stat.created++;
           if (new Date(new Date(r.created_at).getTime() + 7 * 3600000).toISOString().slice(0, 10) === today) stat.today++;
         }
         return json({
           provider: c.provider, enabled: await enabled(admin),
           google: { set: !!c.googleKey, masked: c.googleKey ? mask(c.googleKey) : '', model: c.googleModel },
           openrouter: { set: !!c.orKey, masked: c.orKey ? mask(c.orKey) : '', model: c.orModel },
-          daily_cap: c.dailyCap, last_error: le?.value || '', stat, ...(await prices(admin)),
+          daily_cap: c.dailyCap, last_error: le?.value || '', stat, ...(await prices(admin)), create: await createSettings(admin),
         });
       }
       case 'save_config': {
@@ -369,6 +470,25 @@ Deno.serve(async (req) => {
         const { error } = await admin.from('app_settings').upsert({ key: 'ai_enabled', value: on ? '1' : '0', updated_at: new Date().toISOString() });
         if (error) throw new HttpError(500, 'Gagal menyimpan.');
         return json({ message: on ? 'Redraw AI dibuka untuk pelanggan.' : 'Redraw AI disembunyikan dari pelanggan.' });
+      }
+      case 'set_create': {
+        if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
+        const now = new Date().toISOString();
+        const rows: { key: string; value: string; updated_at: string }[] = [];
+        if (body.cost !== undefined) {
+          const cost = Number(body.cost);
+          if (!Number.isInteger(cost) || cost < 1 || cost > 100) throw new HttpError(400, 'Harga harus angka bulat 1–100 kredit.');
+          rows.push({ key: 'ai_create_cost', value: String(cost), updated_at: now });
+        }
+        if (body.enabled !== undefined) {
+          const on = body.enabled === true;
+          if (on && !(await conf(admin)).key) throw new HttpError(400, 'Isi API key dulu sebelum membuka fitur untuk pelanggan.');
+          rows.push({ key: 'ai_create_enabled', value: on ? '1' : '0', updated_at: now });
+        }
+        if (!rows.length) throw new HttpError(400, 'Tidak ada yang diubah.');
+        const { error } = await admin.from('app_settings').upsert(rows);
+        if (error) throw new HttpError(500, 'Gagal menyimpan.');
+        return json({ message: body.enabled === undefined ? 'Harga Buat Gambar AI disimpan.' : body.enabled === true ? 'Buat Gambar AI dibuka untuk pelanggan.' : 'Buat Gambar AI disembunyikan dari pelanggan.' });
       }
       default:
         throw new HttpError(400, 'Aksi tidak dikenal.');

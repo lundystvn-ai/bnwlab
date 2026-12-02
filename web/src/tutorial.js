@@ -4,7 +4,7 @@ import { cfg } from './config.js';
 import { L } from './i18n.js';
 
 export const TUTORIAL_TOOLS = [
-  ['cek', 'Cek Gambar'], ['ai', 'Redraw AI'], ['editor', 'Halftone'],
+  ['cek', 'Cek Gambar'], ['ai', 'Redraw AI'], ['gambar', 'Buat Gambar AI'], ['editor', 'Halftone'],
   ['vektor', 'Vektor'], ['gangsheet', 'Gangsheet'], ['upscale', 'Upscale'],
 ];
 const SAFE = /^https:\/\/(www\.instagram\.com\/(reel|p|tv)\/[A-Za-z0-9_-]{5,40}\/|www\.youtube\.com\/(watch\?v=|shorts\/)[A-Za-z0-9_-]{6,20}|youtu\.be\/[A-Za-z0-9_-]{6,20})$/;

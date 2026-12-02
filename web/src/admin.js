@@ -534,7 +534,23 @@ export function mount(host) {
           </ol>
           <p class="xs muted" style="margin:0">API key hanya disimpan di server dan tidak pernah dikirim ke browser pelanggan. Jangan kirim key lewat chat atau WhatsApp.</p>
         </section>
-      </div>`;
+      </div>
+      <section class="card stack" style="margin-top:16px">
+        <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Buat Gambar AI</h2>
+          <p class="small muted" style="margin:2px 0 0">Pelanggan menulis deskripsi, AI membuat gambar baru (target 4K, latar transparan). Memakai API key dan batas harian yang sama dengan Redraw AI. 30 hari terakhir: ${num(st.stat.created || 0)} gambar.</p></div>
+          <span class="grow"></span>${st.create?.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
+        <form class="row" id="gcForm" style="flex-wrap:wrap;align-items:flex-end;gap:10px">
+          <label class="field" style="margin:0;width:160px"><span class="xs muted">Harga per gambar (kredit)</span><input id="gcCost" type="number" min="1" max="100" step="1" value="${esc(st.create?.cost ?? 30)}"></label>
+          <button class="btn btn-secondary" type="submit">Simpan harga</button>
+          <a class="btn btn-secondary" href="#gambar" data-route="gambar">Buka halaman Buat Gambar AI</a>
+        </form>
+        <span class="xs muted" id="gcMargin"></span>
+        <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
+          <span class="small">Untuk pelanggan:</span>
+          <div class="seg" role="radiogroup" id="gcOn" style="width:260px;flex:none"><button role="radio" data-on="0" aria-checked="${!st.create?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.create?.enabled}">Buka</button></div>
+        </div>
+        <div id="gcMsg"></div>
+      </section>`;
     // Worst-case margin: the cheapest credit (largest pack, plus the welcome bonus) against the AI cost.
     const margin = () => {
       const packs = (state.packages || []).filter((p) => p.kredit > 0);
@@ -546,6 +562,27 @@ export function mount(host) {
       $('aiMargin').innerHTML = `Terburuk (kredit termurah Rp${num(Math.round(low))}${bonus > 1 ? ', sudah termasuk bonus ' + cfg.promoPct + '%' : ''}; modal ±Rp2.100 per 2K, ±Rp3.100 per 4K): 2K ${f(Number($('aiP2').value) || 0, '2K')} · 4K ${f(Number($('aiP4').value) || 0, '4K')} · revisi 2K ${f(Number($('aiR2').value) || 0, '2K')} · revisi 4K ${f(Number($('aiR4').value) || 0, '4K')}`;
     };
     ['aiP2', 'aiP4', 'aiR2', 'aiR4'].forEach((id) => ($(id).oninput = margin)); margin();
+    const gcMargin = () => {
+      const packs = (state.packages || []).filter((p) => p.kredit > 0);
+      if (!packs.length) return;
+      const bonus = 1 + (Number(cfg.promoPct) || 0) / 100;
+      const low = Math.min(...packs.map((p) => p.harga / (p.kredit * bonus)));
+      const c = Number($('gcCost').value) || 0, r = Math.round(c * low), u = r - 3100;
+      $('gcMargin').textContent = `Terburuk: ${num(c)} kredit = Rp${num(r)}, modal ±Rp3.100 per gambar 4K → ${u >= 0 ? 'untung' : 'rugi'} Rp${num(Math.abs(u))}.`;
+    };
+    $('gcCost').oninput = gcMargin; gcMargin();
+    $('gcForm').onsubmit = async (e) => {
+      e.preventDefault();
+      try { const r = await invoke('ai-redraw', { action: 'set_create', cost: Number($('gcCost').value) }); cfg.aiCreate.cost = Number($('gcCost').value); toast(r.message); }
+      catch (err) { $('gcMsg').innerHTML = notice(esc(err.message), 'error'); }
+    };
+    $('gcOn').onclick = async (e) => {
+      const b = e.target.closest('[data-on]'); if (!b || b.getAttribute('aria-checked') === 'true') return;
+      const on = b.dataset.on === '1';
+      if (on && !(await confirmBox({ title: 'Buka Buat Gambar AI untuk pelanggan?', body: 'Menu "Buat Gambar AI" akan muncul untuk semua pengunjung. Coba dulu beberapa gambar dengan akun admin dan pastikan saldo AI cukup.', okLabel: 'Buka' }))) return;
+      try { const r = await invoke('ai-redraw', { action: 'set_create', enabled: on }); cfg.aiCreate.enabled = on; toast(r.message); aiTab(); }
+      catch (err) { $('gcMsg').innerHTML = notice(esc(err.message), 'error'); }
+    };
     let prov = st.provider;
     $('aiProv').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; prov = b.dataset.p; $('aiProv').querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-checked', String(x === b))); $('aiG').hidden = prov !== 'google'; $('aiO').hidden = prov !== 'openrouter'; };
     $('aiForm').onsubmit = async (e) => {
