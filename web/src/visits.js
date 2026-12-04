@@ -12,7 +12,7 @@ const TOOL = { cek: 'Cek Gambar', editor: 'Halftone', vektor: 'Vektor', gangshee
 function eventLabel(r) {
   const d = TOOL[r.detail] || r.detail;
   return ({
-    sample_click: 'Klik “Coba dengan gambar contoh”', hero_cek: 'Klik “Cek file gratis” (beranda)', card_click: `Klik kartu alat · ${d}`,
+    sample_click: 'Klik “Coba dengan gambar contoh” (tombol lama)', hero_cek: 'Klik “Cek file Anda gratis” (beranda)', card_click: `Klik kartu alat · ${d}`,
     file_loaded: `Gambar dimuat · ${d}`, upscale_click: `Klik upscale · ${d}`, download_click: `Klik unduh · ${d}`,
     signup_open: 'Buka form daftar', topup_open: 'Buka dialog isi kredit', pack_click: `Pilih paket · ${r.detail}`,
   })[r.name] || r.name;

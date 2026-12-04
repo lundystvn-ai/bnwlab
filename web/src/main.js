@@ -26,8 +26,7 @@ document.addEventListener('click', (e) => {
   const idEl = t.closest('button[id],a[id]');
   if (idEl && CLICK_EVT[idEl.id]) { trackEvent(...CLICK_EVT[idEl.id]); return; }
   if (t.closest('[data-fix="dpi"]')) { trackEvent('upscale_click', 'cek'); return; }
-  if (t.closest('[data-sample]')) { trackEvent('sample_click'); return; }
-  if (t.closest('.hero .cta a[data-route="cek"]')) { trackEvent('hero_cek'); return; }
+  if (t.closest('[data-own-file]')) { trackEvent('hero_cek'); return; }
   const card = t.closest('#fitur a.card.feat'); if (card) trackEvent('card_click', card.dataset.route);
 }, true);
 
@@ -157,10 +156,13 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) closeModal();
   if (e.target.closest('[data-signup]')) { authDialog('daftar', '', () => go('editor')); return; }
   if (e.target.closest('[data-topup]')) { if (state.user) topupDialog(); else authDialog('daftar', '', () => topupDialog()); }
-  if (e.target.closest('[data-sample]')) {
-    const btn = e.target.closest('[data-sample]'); btn.disabled = true;
-    fetch('/sample-before.jpg').then((r) => r.blob()).then((b) => { giveCheckSample(new File([b], 'contoh-desain.jpg', { type: 'image/jpeg' })); go('cek'); })
-      .catch(() => go('cek')).finally(() => { btn.disabled = false; });
+  if (e.target.closest('[data-own-file]')) {
+    // The visitor's own design goes straight into Cek Gambar (checked in the browser, nothing is uploaded).
+    const inp = document.getElementById('heroFile');
+    if (!inp) { go('cek'); return; }
+    inp.value = '';
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) { giveCheckSample(f); go('cek'); } };
+    inp.click();
     return;
   }
   if (e.target.closest('[data-cta]')) go('editor');

@@ -24,10 +24,10 @@ export function renderLanding(view) {
           <li>${L('Perbaiki otomatis, lalu unduh PNG siap cetak 300 DPI', 'Fix automatically, then download a print-ready 300 DPI PNG')}</li>
         </ul>
         <div class="cta">
-          <a class="btn btn-primary btn-xl" href="#cek" data-route="cek">${icon('check', 'i i-sm')}${L('Cek file gratis', 'Check a file free')}</a>
-          <button class="btn btn-secondary btn-xl" data-sample>${icon('spark', 'i i-sm')}${L('Coba dengan gambar contoh', 'Try with a sample image')}</button>
+          <button type="button" class="btn btn-primary btn-xl" data-own-file>${icon('upload', 'i i-sm')}${L('Cek file Anda gratis', 'Check your file free')}</button>
+          <input type="file" id="heroFile" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
-        <p class="hero-alt small"><button type="button" class="linklike" data-cta>${L('Atau buka editor halftone', 'Or open the halftone editor')}</button> · ${L('tanpa file? gambar contoh langsung diperiksa di Cek Gambar.', 'no file? the sample is checked right away in the Image Checker.')}</p>
+        <p class="hero-alt small">${L('Pilih gambar desain Anda (PNG, JPG, WebP), langsung diperiksa di browser tanpa diunggah.', 'Pick your design (PNG, JPG, WebP); it is checked right in your browser, not uploaded.')} <button type="button" class="linklike" data-cta>${L('Atau buka editor halftone', 'Or open the halftone editor')}</button></p>
         <div id="heroPromo">${heroPromo()}</div>
         <p class="fine small muted">${L('Semua alat bisa dicoba tanpa daftar. Daftar hanya saat mau mengunduh.', 'Try every tool without signing up. Sign up only when you want to download.')}</p>
       </div>
