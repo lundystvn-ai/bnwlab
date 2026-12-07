@@ -369,7 +369,9 @@ export async function topupDialog(reason = '', opts = {}) {
         </span>
         <b class="pack-price">${rupiah(p.harga)}</b>
       </button>`; }).join('')}</div>
-    <p class="muted small">${L('Bayar dengan QRIS dari e-wallet atau m-banking apa pun. Kredit tidak hangus.', 'Pay with QRIS from any Indonesian e-wallet or mobile banking app. Credits never expire.')}</p>
+    <p class="muted small">${cfg.payMode === 'doku' || opts.doku
+      ? L('Bayar lewat halaman aman DOKU: QRIS, transfer bank (Virtual Account), atau e-wallet. Kredit masuk otomatis dan tidak hangus.', 'Pay on DOKU\'s secure page: QRIS, bank transfer (Virtual Account) or e-wallet. Credits arrive automatically and never expire.')
+      : L('Bayar dengan QRIS dari e-wallet atau m-banking apa pun. Kredit tidak hangus.', 'Pay with QRIS from any Indonesian e-wallet or mobile banking app. Credits never expire.')}</p>
     <div id="tpMsg"></div>`);
   document.querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => startTopup(b.dataset.pack, b, opts)));
   document.querySelectorAll('[data-va]').forEach((b) => (b.onclick = () => {
@@ -381,6 +383,7 @@ export async function topupDialog(reason = '', opts = {}) {
 
 async function startTopup(packId, btn, opts = {}) {
   trackEvent('pack_click', packId);
+  if ((cfg.payMode === 'doku' && !opts.midtrans) || opts.doku) return dokuTopup(packId, btn);
   if (cfg.payMode === 'midtrans' || opts.midtrans) return midtransTopup(packId, btn);
   btn.disabled = true;
   let { data, error } = await db.rpc('create_topup', { p_package: packId });
@@ -454,6 +457,62 @@ const qrisFee = (harga) => Math.ceil((harga * 7) / 1000);   // 0.7%, same rule a
 const BANKS = [['bca', 'BCA'], ['bni', 'BNI'], ['bri', 'BRI'], ['mandiri', 'Mandiri'], ['permata', 'Permata'], ['cimb', 'CIMB Niaga']];
 const bankName = (b) => (BANKS.find((x) => x[0] === b) || [b, String(b || '').toUpperCase()])[1];
 const fmtUntil = (d) => new Date(d).toLocaleString(L('id-ID', 'en-GB'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// ---------- DOKU Checkout ----------
+// The customer pays on DOKU's own page, then DOKU sends them back to #kredit, where the payment is checked.
+const DOKU_KEY = 'bnw-doku-pay';
+async function dokuTopup(packId, btn) {
+  btn.disabled = true;
+  let data;
+  try { data = await invoke('doku', { action: 'create', package: packId }); }
+  catch (e) { btn.disabled = false; const m = $('tpMsg'); if (m) m.innerHTML = notice(esc(tr(e.message)), 'error'); return; }
+  try { localStorage.setItem(DOKU_KEY, JSON.stringify({ id: data.id, kredit: data.kredit, nama: data.nama, harga: data.harga, url: data.url, t: Date.now() })); } catch { /* still works, just no check on return */ }
+  openModal(`
+    <h3>${L('Menuju halaman pembayaran DOKU…', 'Going to the DOKU payment page…')}</h3>
+    ${data.sandbox ? notice(L('Mode uji coba (Sandbox): tidak bisa dibayar dengan uang sungguhan.', 'Test mode (Sandbox): cannot be paid with real money.'), 'warn') : ''}
+    <p class="muted">${L(`Paket <b>${esc(data.nama)}</b> · ${data.kredit} kredit · <b>${rupiah(data.harga)}</b>. Pilih QRIS, transfer bank, atau e-wallet di halaman DOKU. Setelah bayar, Anda kembali ke sini dan kredit masuk otomatis.`, `Pack <b>${esc(data.nama)}</b> · ${data.kredit} credits · <b>${rupiah(data.harga)}</b>. Choose QRIS, bank transfer or e-wallet on the DOKU page. After paying you come back here and the credits are added automatically.`)}</p>
+    <div class="modal-actions"><a class="btn btn-primary" href="${esc(data.url)}" rel="noopener">${L('Buka halaman pembayaran', 'Open the payment page')}</a></div>`);
+  location.href = data.url;
+}
+
+// Back from DOKU (or reopened later): check the last DOKU payment until it is paid or clearly not.
+export async function resumeDokuPayment() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(DOKU_KEY) || 'null'); } catch { /* ignore */ }
+  if (!p?.id || !state.user) return;
+  if (Date.now() - p.t > 3 * 3600000) { localStorage.removeItem(DOKU_KEY); return; }
+  const forget = () => { try { localStorage.removeItem(DOKU_KEY); } catch { /* ignore */ } };
+  openModal(`
+    <h3>${L('Memeriksa pembayaran', 'Checking your payment')}</h3>
+    <p class="muted">${L(`Paket <b>${esc(p.nama)}</b> · ${p.kredit} kredit · ${rupiah(p.harga)}`, `Pack <b>${esc(p.nama)}</b> · ${p.kredit} credits · ${rupiah(p.harga)}`)}</p>
+    <div class="mt-live" id="tpLive" aria-live="polite"><span class="spin"></span><span id="tpLiveText">${L('Menunggu kabar dari DOKU…', 'Waiting for DOKU…')}</span></div>
+    <div class="modal-actions"><button class="btn btn-quiet" data-close>${L('Tutup', 'Close')}</button><a class="btn btn-secondary" id="tpBackToPay" href="${esc(p.url || '#')}">${L('Kembali ke halaman bayar', 'Back to the payment page')}</a></div>`);
+  const started = Date.now();
+  for (;;) {
+    if (!$('tpLive')) return;   // closed: the server still adds the credits when DOKU reports the payment
+    let st = 'pending';
+    try { st = (await invoke('doku', { action: 'status', id: p.id })).status; } catch { /* try again */ }
+    if (st === 'paid') {
+      forget(); await refreshCredits();
+      openModal(`
+        <h3>${L('Pembayaran diterima!', 'Payment received!')}</h3>
+        ${notice(L(`<b>${p.kredit} kredit</b> sudah masuk. Saldo sekarang <b>${state.credits}</b> kredit.`, `<b>${p.kredit} credits</b> have been added. Your balance is now <b>${state.credits}</b> credits.`), 'ok')}
+        <div class="modal-actions"><button class="btn btn-primary" data-close>${L('Selesai', 'Done')}</button></div>`);
+      return;
+    }
+    if (st === 'expired' || st === 'failed') {
+      forget();
+      const live = $('tpLive'); if (live) live.innerHTML = notice(L('Pembayaran ini batal atau sudah lewat batas waktu. Silakan buat pembayaran baru.', 'This payment was cancelled or has expired. Please start a new one.'), 'warn');
+      const b = $('tpBackToPay'); if (b) { b.outerHTML = `<button class="btn btn-primary" id="tpAgain">${L('Isi kredit lagi', 'Top up again')}</button>`; $('tpAgain').onclick = () => topupDialog(); }
+      return;
+    }
+    if (Date.now() - started > 150000) {
+      const live = $('tpLive'); if (live) live.innerHTML = notice(L('Belum ada kabar pembayaran. Kalau Anda sudah membayar, kredit tetap masuk otomatis dalam beberapa menit. Kalau belum, lanjutkan di halaman bayar.', 'No payment yet. If you have paid, the credits still arrive automatically within a few minutes. If not, continue on the payment page.'), 'warn');
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
 
 async function midtransTopup(packId, btn) {
   const pack = state.packages.find((x) => x.id === packId);

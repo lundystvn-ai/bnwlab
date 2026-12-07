@@ -222,12 +222,7 @@ export function mount(host) {
           </ol>
         </div>
       </div>
-      <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
-        <span class="small">Cara bayar yang dilihat pembeli:</span>
-        <div class="seg" role="radiogroup" id="mtPay" style="min-width:300px"><button role="radio" data-m="manual" aria-checked="${!auto}">QRIS manual (konfirmasi admin)</button><button role="radio" data-m="midtrans" aria-checked="${auto}"${st.configured && st.mode === 'production' ? '' : ' disabled'}>Otomatis (Midtrans)</button></div>
-      </div>
-      ${st.mode !== 'production' ? `<p class="xs muted" style="margin:0">Mode Sandbox hanya untuk uji coba admin (QRIS Sandbox bisa "dibayar" lewat simulator tanpa uang). Pilihan <b>Otomatis</b> untuk pembeli bisa dinyalakan setelah mode Production.</p>` : ''}
-      ${auto && st.mode !== 'production' ? notice('Pembeli sedang diarahkan ke pembayaran otomatis, tetapi mode masih Sandbox, jadi pembayaran mereka akan ditolak. Kembalikan ke QRIS manual sampai mode Production siap.', 'error') : ''}`;
+      ${auto && st.mode !== 'production' ? notice('Pembeli sedang diarahkan ke Midtrans, tetapi mode masih Sandbox, jadi pembayaran mereka akan ditolak. Pilih cara bayar lain di kartu "Cara bayar yang dilihat pembeli".', 'error') : ''}`;
     $('mtCopy').onclick = async () => { try { await navigator.clipboard.writeText(st.webhook); toast('URL disalin.'); } catch { $('mtHook').select(); } };
     $('mtForm').onsubmit = async (e) => {
       e.preventDefault();
@@ -242,14 +237,87 @@ export function mount(host) {
       finally { b.disabled = false; }
     };
     $('mtTry').onclick = async () => { const { topupDialog } = await import('./session.js'); topupDialog('Uji coba pembayaran otomatis (khusus admin).', { midtrans: true }); };
-    $('mtPay').onclick = async (e) => {
+  }
+
+  // ---------- which payment customers see ----------
+  async function payModeBox() {
+    const box = $('payModeBox'); if (!box) return;
+    const { invoke } = await import('./supa.js');
+    const [dk, mt] = await Promise.all([invoke('doku', { action: 'config_status' }).catch(() => null), invoke('midtrans', { action: 'config_status' }).catch(() => null)]);
+    if (!alive || !box.isConnected) return;
+    const mode = ['doku', 'midtrans'].includes(cfg.payMode) ? cfg.payMode : 'manual';
+    const ready = { manual: true, doku: !!dk?.configured && dk.mode === 'production', midtrans: !!mt?.configured && mt.mode === 'production' };
+    const names = { manual: 'QRIS manual (konfirmasi admin)', doku: 'Otomatis (DOKU)', midtrans: 'Otomatis (Midtrans)' };
+    box.innerHTML = `
+      <div><h2 style="margin:0;font-size:var(--text-lg)">Cara bayar yang dilihat pembeli</h2>
+        <p class="small muted" style="margin:2px 0 0">Sekarang: <b>${names[mode]}</b>. Pilihan otomatis bisa dipilih setelah kuncinya diisi dan mode <b>Production</b> aktif. QRIS manual selalu bisa jadi cadangan.</p></div>
+      <div class="seg" role="radiogroup" id="payMode" style="max-width:640px">${['manual', 'doku', 'midtrans'].map((m) => `<button role="radio" data-m="${m}" aria-checked="${m === mode}"${ready[m] || m === mode ? '' : ' disabled'}>${names[m]}</button>`).join('')}</div>
+      ${mode !== 'manual' && !ready[mode] ? notice(`Pembeli sedang diarahkan ke ${names[mode]}, tetapi kuncinya belum lengkap atau mode masih Sandbox, jadi pembayaran mereka akan ditolak. Kembalikan ke QRIS manual dulu.`, 'error') : ''}
+      <div id="payModeMsg"></div>`;
+    $('payMode').onclick = async (e) => {
       const b = e.target.closest('[data-m]'); if (!b || b.disabled || b.getAttribute('aria-checked') === 'true') return;
       const m = b.dataset.m;
-      if (m === 'midtrans' && !(await confirmBox({ title: 'Pakai pembayaran otomatis?', body: st.mode === 'production' ? 'Pembeli akan membayar lewat QRIS Midtrans dan kredit masuk otomatis.' : 'Mode Sandbox: QRIS tidak bisa dibayar dengan uang sungguhan. Pakai ini hanya untuk uji coba.', okLabel: 'Aktifkan' }))) return;
+      if (m !== 'manual' && !(await confirmBox({ title: `Pakai ${names[m]}?`, body: m === 'doku' ? 'Pembeli diarahkan ke halaman pembayaran DOKU (QRIS, transfer bank, e-wallet) dan kredit masuk otomatis. Coba dulu dengan tombol "Coba bayar (admin)" di kartu DOKU.' : 'Pembeli membayar lewat QRIS/VA Midtrans dan kredit masuk otomatis.', okLabel: 'Aktifkan' }))) return;
       const { error } = await db.rpc('admin_set_setting', { p_key: 'pay_mode', p_value: m });
-      if (error) { $('mtMsg').innerHTML = notice(esc(error.message), 'error'); return; }
-      cfg.payMode = m; toast(m === 'midtrans' ? 'Pembayaran otomatis aktif.' : 'Kembali ke QRIS manual.'); midtransBox();
+      if (error) { $('payModeMsg').innerHTML = notice(esc(error.message), 'error'); return; }
+      cfg.payMode = m; toast(m === 'manual' ? 'Kembali ke QRIS manual.' : `${names[m]} aktif untuk pembeli.`); payModeBox(); midtransBox();
     };
+  }
+
+  // ---------- DOKU ----------
+  async function dokuBox() {
+    const box = $('dkBox'); if (!box) return;
+    const { invoke } = await import('./supa.js');
+    let st;
+    try { st = await invoke('doku', { action: 'config_status' }); }
+    catch (e) { box.innerHTML = notice(esc(e.message), 'error'); return; }
+    if (!alive || !box.isConnected) return;
+    const on = cfg.payMode === 'doku';
+    box.innerHTML = `
+      <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Pembayaran otomatis (DOKU)</h2>
+        <p class="small muted" style="margin:2px 0 0">Pembeli diarahkan ke halaman pembayaran DOKU (QRIS, transfer bank/VA, e-wallet), lalu kembali ke bnwlab.com. Kredit masuk sendiri setelah DOKU memastikan pembayaran lunas dengan nominal yang benar.</p></div>
+        <span class="grow"></span>${on ? '<span class="badge b-success">Aktif untuk pembeli</span>' : '<span class="badge">Belum dipakai</span>'}</div>
+      <div class="two">
+        <div class="stack">
+          <div class="row"><span class="lbl" style="width:110px">Client ID</span>${st.client_id ? `<span class="xs mono">${esc(st.client_id)}</span>` : '<span class="badge b-danger">Belum diisi</span>'}</div>
+          <div class="row"><span class="lbl" style="width:110px">Secret Key</span>${st.secret ? `<span class="badge b-success">Tersimpan</span> <span class="xs mono muted">${esc(st.secret)}</span>` : '<span class="badge b-danger">Belum diisi</span>'}</div>
+          <div class="row"><span class="lbl" style="width:110px">Mode</span><b>${st.mode === 'production' ? 'Production' : 'Sandbox (uji coba)'}</b></div>
+          <form class="stack" id="dkForm">
+            <div class="field"><label for="dkMode">Mode</label><select id="dkMode"><option value="sandbox"${st.mode !== 'production' ? ' selected' : ''}>Sandbox (uji coba, tanpa uang sungguhan)</option><option value="production"${st.mode === 'production' ? ' selected' : ''}>Production (pembayaran sungguhan)</option></select></div>
+            <div class="field"><label for="dkCid">Client ID ${st.client_id ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="dkCid" autocomplete="off" spellcheck="false" placeholder="BRN-…"></div>
+            <div class="field"><label for="dkKey">Secret Key ${st.secret ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="dkKey" type="password" autocomplete="off" spellcheck="false" placeholder="SK-…"></div>
+            <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan</button><button class="btn btn-secondary" type="button" id="dkTest"${st.configured ? '' : ' disabled'}>Tes koneksi</button><button class="btn btn-secondary" type="button" id="dkTry"${st.configured ? '' : ' disabled'}>Coba bayar (admin)</button></div>
+            <p class="xs muted" style="margin:0">"Coba bayar" membuka halaman pembayaran DOKU untuk akun admin ini saja, walaupun pembeli masih memakai cara bayar lain. Di mode Sandbox pembayaran bisa disimulasikan tanpa uang. Kredit dari uji coba masuk ke akun admin.</p>
+          </form>
+          <div id="dkMsg"></div>
+        </div>
+        <div class="stack">
+          <div class="field"><label for="dkHook">Notification URL</label>
+            <div class="row"><input id="dkHook" readonly value="${esc(st.notify_url)}" class="mono" style="flex:1;min-width:0"><button class="btn btn-secondary" type="button" id="dkCopy">${icon('link', 'i i-sm')}Salin</button></div></div>
+          <ol class="qris-steps small" style="margin:0">
+            <li>Masuk ke <b>DOKU Back Office</b> (dashboard.doku.com), pilih lingkungan yang sama dengan mode di kiri (Sandbox atau Production).</li>
+            <li>Buka menu <b>API Keys</b> (biasanya di bagian Integration/Settings; nama menu bisa sedikit berbeda). Salin <b>Client ID</b> dan <b>Secret Key</b>, tempel di kolom kiri, lalu Simpan dan Tes koneksi. Jangan kirim Secret Key lewat chat atau WhatsApp.</li>
+            <li>Buka pengaturan <b>Notification URL</b> (Payment Notification). Tempel URL di atas untuk semua metode (QRIS, Virtual Account, e-wallet), lalu simpan.</li>
+            <li>Pastikan metode yang ingin dipakai sudah aktif di <b>DOKU Checkout</b>. Lalu klik <b>Coba bayar (admin)</b>.</li>
+            <li>Setelah berhasil di Production, pilih <b>Otomatis (DOKU)</b> di kartu "Cara bayar yang dilihat pembeli".</li>
+          </ol>
+        </div>
+      </div>
+      ${on && st.mode !== 'production' ? notice('Pembeli sedang diarahkan ke DOKU, tetapi mode masih Sandbox, jadi pembayaran mereka akan ditolak. Pilih cara bayar lain dulu.', 'error') : ''}`;
+    $('dkCopy').onclick = async () => { try { await navigator.clipboard.writeText(st.notify_url); toast('URL disalin.'); } catch { $('dkHook').select(); } };
+    $('dkForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.submitter; if (btn) btn.disabled = true;
+      try { const r = await invoke('doku', { action: 'save_config', mode: $('dkMode').value, client_id: $('dkCid').value.trim(), secret_key: $('dkKey').value.trim() }); toast(r.message); await dokuBox(); payModeBox(); }
+      catch (err) { $('dkMsg').innerHTML = notice(esc(err.message), 'error'); if (btn) btn.disabled = false; }
+    };
+    $('dkTest').onclick = async () => {
+      const b = $('dkTest'); b.disabled = true;
+      try { const r = await invoke('doku', { action: 'test' }); $('dkMsg').innerHTML = notice(esc(r.message), 'ok'); }
+      catch (err) { $('dkMsg').innerHTML = notice(esc(err.message), 'error'); }
+      finally { b.disabled = false; }
+    };
+    $('dkTry').onclick = async () => { const { topupDialog } = await import('./session.js'); topupDialog('Uji coba pembayaran DOKU (khusus admin).', { doku: true }); };
   }
 
   // ---------- Telegram notifications ----------
@@ -632,8 +700,12 @@ export function mount(host) {
           <div class="qr-preview" id="qrPrev">${await preview(cfg.qrisStatic)}</div>
         </section>
       </div>
+      <section class="card stack" style="margin-top:16px" id="payModeBox"><div class="empty">Memuat…</div></section>
+      <section class="card stack" style="margin-top:16px" id="dkBox"><div class="empty">Memuat…</div></section>
       <section class="card stack" style="margin-top:16px" id="mtBox"><div class="empty">Memuat…</div></section>
       <section class="card stack" style="margin-top:16px" id="tgBox"><div class="empty">Memuat…</div></section>`;
+    payModeBox();
+    dokuBox();
     midtransBox();
     telegramBox();
     let pending = null;
