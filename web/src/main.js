@@ -3,7 +3,7 @@ import { db } from './supa.js';
 import { $, closeModal, toast } from './util.js';
 import { state, onSession, applySession, clearSession, signOut, authDialog, topupDialog, newPasswordDialog, loadPackages, loadSettings, refreshCredits, isAdmin } from './session.js';
 import { renderLanding, pricing } from './landing.js';
-import { heroPromo, resumeDokuPayment } from './session.js';
+import { heroPromo } from './session.js';
 import { giveCheckSample } from './handoff.js';
 import { lang, L, setLang } from './i18n.js';
 import { track, trackEvent, excludeThisDevice } from './track.js';
@@ -206,7 +206,6 @@ applyStaticText();
   if (authInUrl && state.user && !APP_ROUTES.includes(routeFromHash())) { history.replaceState(null, '', location.pathname + '#editor'); }
   await render();
   const p = $('prices'); if (p) p.innerHTML = pricing();
-  resumeDokuPayment();
 })().catch((e) => {
   console.error(e);
   view.innerHTML = `<div class="page-in"><div class="notice error">${L('Gagal memulai', 'Failed to start')}: ${String(e.message || e)}</div></div>`;
