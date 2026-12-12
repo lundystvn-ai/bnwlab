@@ -104,13 +104,19 @@ Deno.serve(async (req) => {
     const user = u?.user;
     if (!user) throw new HttpError(401, 'Silakan login terlebih dahulu.');
     const isAdmin = async () => { const { data } = await admin.from('profiles').select('user_role').eq('id', user.id).maybeSingle(); return data?.user_role === 'admin'; };
+    const isTester = async () => {
+      const { data } = await admin.from('app_secrets').select('value').eq('key', 'pay_test_emails').maybeSingle();
+      const list = String(data?.value ?? '').toLowerCase().replace(/\s/g, '').split(',').filter(Boolean);
+      return !!user.email && list.includes(user.email.toLowerCase());
+    };
 
     switch (body.action) {
       case 'create': {
         const c = await conf(admin);
         if (!c) throw new HttpError(503, 'Pembayaran otomatis belum aktif. Hubungi admin.');
-        // Sandbox QRIS can be "paid" with Midtrans' simulator for free, so only the admin may use it.
-        if (c.mode !== 'production' && !(await isAdmin())) throw new HttpError(403, 'Pembayaran otomatis sedang diuji coba. Untuk sementara pakai QRIS manual.');
+        // Sandbox QRIS can be "paid" with Midtrans' simulator for free, so only the admin and the listed
+        // test accounts (Admin → Midtrans, for Midtrans' own review) may use it.
+        if (c.mode !== 'production' && !(await isAdmin()) && !(await isTester())) throw new HttpError(403, 'Pembayaran otomatis sedang diuji coba. Untuk sementara pakai QRIS manual.');
         const method = body.method === 'va' ? 'va' : 'qris';
         const bank = String(body.bank ?? '').toLowerCase();
         if (method === 'va') {
