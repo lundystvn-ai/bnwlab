@@ -1,8 +1,11 @@
 // Edge Function: help-bot — "Bot Bantuan", an AI that answers customer questions about bnwlab.com.
 // Anyone: info (on/off, questions left today), ask (one question; signed-in customers and guests each have a daily limit).
-// Admin: config_status, save_config, test, set_enabled, recent.
+// Admin: config_status, save_config (limits, notes), api_save / api_delete / api_use (the AI APIs the bot can use),
+// test, set_enabled, recent.
 // The answer is built from the site's live settings (packages, credit costs, payment mode, promo), so it follows price changes.
-// API keys live in app_secrets and never leave the server. Deployed with verify_jwt off: guests may ask too.
+// The admin adds the bot's own AI APIs (any OpenAI-compatible chat API: Gemini, OpenAI, DeepSeek, OpenRouter, Groq…),
+// separate from Redraw AI, and picks one. They live in app_secrets (bot_apis, bot_active) and never leave the server.
+// Deployed with verify_jwt off: guests may ask too.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
@@ -13,12 +16,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 
-type Provider = 'gemini' | 'openai' | 'anthropic' | 'deepseek';
-const PROVIDERS: Provider[] = ['gemini', 'openai', 'anthropic', 'deepseek'];
-const DEFAULT_MODEL: Record<Provider, string> = {
-  gemini: 'gemini-2.5-flash', openai: 'gpt-5-mini', anthropic: 'claude-haiku-4-5', deepseek: 'deepseek-chat',
-};
-const PROVIDER_NAME: Record<Provider, string> = { gemini: 'Google Gemini', openai: 'OpenAI', anthropic: 'Anthropic Claude', deepseek: 'DeepSeek' };
 const DEFAULT_LIMIT = { user: 5, guest: 3 };
 const DEFAULT_DAILY_CAP = 300;        // whole site, protects the API balance
 const MAX_QUESTION = 500;             // characters
@@ -28,7 +25,9 @@ const KEEP_DAYS = 90;                 // question log
 
 type Admin = ReturnType<typeof createClient>;
 type Msg = { role: 'user' | 'assistant'; content: string };
-type Conf = { provider: Provider; key: string; model: string; keys: Record<Provider, string>; models: Record<Provider, string>; dailyCap: number; extra: string; usesRedrawKey: boolean };
+type Api = { id: string; name: string; base_url: string; key: string; model: string };
+type Conf = { apis: Api[]; active: Api | null; dailyCap: number; extra: string };
+const MAX_APIS = 10;
 
 const mask = (k: string) => (k.length <= 10 ? '••••' : k.slice(0, 6) + '••••' + k.slice(-4));
 const rupiah = (n: number) => 'Rp' + Math.round(n).toLocaleString('id-ID');
@@ -46,21 +45,34 @@ function limits(s: Map<string, string>) {
 }
 
 async function conf(admin: Admin): Promise<Conf> {
-  const { data } = await admin.from('app_secrets').select('key,value').or('key.like.bot_*,key.eq.ai_google_key');
+  const { data } = await admin.from('app_secrets').select('key,value').like('key', 'bot_%');
   const m = new Map<string, string>((data ?? []).map((r: { key: string; value: string }) => [r.key, String(r.value ?? '')] as [string, string]));
-  const provider = (PROVIDERS as string[]).includes(m.get('bot_provider') || '') ? m.get('bot_provider') as Provider : 'gemini';
-  const keys = Object.fromEntries(PROVIDERS.map((p) => [p, m.get('bot_key_' + p) || ''])) as Record<Provider, string>;
-  const models = Object.fromEntries(PROVIDERS.map((p) => [p, m.get('bot_model_' + p) || DEFAULT_MODEL[p]])) as Record<Provider, string>;
-  // Gemini without its own key borrows the Google key of Redraw AI.
-  const usesRedrawKey = provider === 'gemini' && !keys.gemini && !!m.get('ai_google_key');
+  let apis: Api[] = [];
+  try { const a = JSON.parse(m.get('bot_apis') || '[]'); if (Array.isArray(a)) apis = a.filter((x) => x?.id && x?.base_url && x?.key && x?.model); } catch { /* none */ }
   const cap = Number(m.get('bot_daily_cap'));
   return {
-    provider, keys, models, usesRedrawKey,
-    key: keys[provider] || (usesRedrawKey ? m.get('ai_google_key')! : ''),
-    model: models[provider],
+    apis,
+    active: apis.find((x) => x.id === m.get('bot_active')) || apis[0] || null,
     dailyCap: Number.isInteger(cap) && cap >= 0 ? cap : DEFAULT_DAILY_CAP,
     extra: m.get('bot_extra') || '',
   };
+}
+async function saveApis(admin: Admin, apis: Api[], active?: string) {
+  const now = new Date().toISOString();
+  const rows = [{ key: 'bot_apis', value: JSON.stringify(apis), updated_at: now }];
+  if (active !== undefined) rows.push({ key: 'bot_active', value: active, updated_at: now });
+  const { error } = await admin.from('app_secrets').upsert(rows);
+  if (error) throw new HttpError(500, 'Gagal menyimpan API.');
+}
+// Only public https APIs: never the server's own network.
+const BAD_HOST = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i;
+function cleanBase(u: unknown) {
+  const s = String(u ?? '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+  let url: URL;
+  try { url = new URL(s); } catch { throw new HttpError(400, 'Alamat API tidak valid.'); }
+  if (url.protocol !== 'https:') throw new HttpError(400, 'Alamat API harus diawali https://');
+  if (BAD_HOST.test(url.hostname) || /supabase\.co$/i.test(url.hostname)) throw new HttpError(400, 'Alamat API tidak boleh ke jaringan lokal.');
+  return s;
 }
 
 // What the bot knows: the live state of the site, in plain Indonesian.
@@ -150,42 +162,25 @@ async function readErr(r: Response) {
   catch { return t.slice(0, 300) || `HTTP ${r.status}`; }
 }
 
-async function callAI(c: Conf, system: string, messages: Msg[], signal: AbortSignal): Promise<string> {
-  if (c.provider === 'gemini') {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, {
-      method: 'POST', signal,
-      headers: { 'x-goog-api-key': c.key, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-        generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
-      }),
-    });
-    if (!r.ok) throw new Error(await readErr(r));
-    const j = await r.json();
-    const parts = j.candidates?.[0]?.content?.parts || [];
-    return parts.filter((x: { thought?: boolean }) => !x.thought).map((x: { text?: string }) => x.text || '').join('').trim();
-  }
-  if (c.provider === 'anthropic') {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal,
-      headers: { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: c.model, max_tokens: 1024, system, messages }),
-    });
-    if (!r.ok) throw new Error(await readErr(r));
-    const j = await r.json();
-    return (j.content || []).filter((x: { type: string }) => x.type === 'text').map((x: { text: string }) => x.text).join('').trim();
-  }
-  const base = c.provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.deepseek.com';
-  const limit = c.provider === 'openai' ? { max_completion_tokens: 4096 } : { max_tokens: 1024 };
-  const r = await fetch(`${base}/chat/completions`, {
+// Every added API speaks the OpenAI chat format (POST {base}/chat/completions).
+async function callAI(api: Api, system: string, messages: Msg[], signal: AbortSignal): Promise<string> {
+  const extra = /(^|\.)anthropic\.com$/i.test(new URL(api.base_url).hostname) ? { max_tokens: 1024 } : {};
+  const r = await fetch(`${api.base_url}/chat/completions`, {
     method: 'POST', signal,
-    headers: { Authorization: `Bearer ${c.key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: c.model, messages: [{ role: 'system', content: system }, ...messages], ...limit }),
+    headers: { Authorization: `Bearer ${api.key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: api.model, messages: [{ role: 'system', content: system }, ...messages], ...extra }),
   });
   if (!r.ok) throw new Error(await readErr(r));
   const j = await r.json();
-  return String(j.choices?.[0]?.message?.content || '').trim();
+  const c = j.choices?.[0]?.message?.content;
+  return String(Array.isArray(c) ? c.map((x: { text?: string }) => x.text || '').join('') : c || '').trim();
+}
+async function listModels(base: string, key: string): Promise<string[]> {
+  const r = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+  if (!r?.ok) return [];
+  const j = await r.json().catch(() => ({}));
+  const arr = Array.isArray(j) ? j : (j.data || j.models || []);
+  return arr.map((m: { id?: string; name?: string }) => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean).slice(0, 300);
 }
 
 // Every API wants the chat to start with the customer and to alternate.
@@ -250,7 +245,8 @@ Deno.serve(async (req) => {
         const adminUser = await isAdmin();
         if (!lim.enabled && !adminUser) throw new HttpError(403, 'Bot bantuan sedang tidak aktif.');
         const c = await conf(admin);
-        if (!c.key) throw new HttpError(503, 'Bot bantuan belum diatur. Silakan hubungi admin lewat halaman Support.');
+        const api = c.active;
+        if (!api) throw new HttpError(503, 'Bot bantuan belum diatur. Silakan hubungi admin lewat halaman Support.');
 
         const max = user ? lim.user : lim.guest;
         const used = await usedToday(admin, visitor);
@@ -273,15 +269,15 @@ Deno.serve(async (req) => {
         const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
         try {
           const system = systemPrompt(await knowledge(admin, s, c.extra), page);
-          const answer = await callAI(c, system, [...history(body.history), { role: 'user', content: question }], ctl.signal);
+          const answer = await callAI(api, system, [...history(body.history), { role: 'user', content: question }], ctl.signal);
           if (!answer) throw new Error('jawaban kosong');
           await admin.from('bot_questions').update({ answer: answer.slice(0, 4000), ok: true }).eq('id', row.id);
           return json({ answer, left: adminUser ? max : Math.max(0, max - used - 1), limit: max });
         } catch (e) {
           const msg = (e as Error)?.name === 'AbortError' ? 'waktu habis' : String((e as Error)?.message || e);
-          console.error('ai', msg);
+          console.error('ai', api.name, msg);
           await admin.from('bot_questions').update({ ok: false, answer: 'GAGAL: ' + msg.slice(0, 300) }).eq('id', row.id);
-          await admin.from('app_secrets').upsert({ key: 'bot_last_error', value: new Date().toISOString() + ' ' + msg.slice(0, 300), updated_at: new Date().toISOString() });
+          await admin.from('app_secrets').upsert({ key: 'bot_last_error', value: new Date().toISOString() + ' [' + api.name + '] ' + msg.slice(0, 300), updated_at: new Date().toISOString() });
           throw new HttpError(502, 'Bot sedang tidak bisa menjawab. Pertanyaan ini tidak dihitung, silakan coba lagi sebentar.');
         } finally { clearTimeout(timer); }
       }
@@ -293,8 +289,8 @@ Deno.serve(async (req) => {
         const { count: today } = await admin.from('bot_questions').select('id', { count: 'exact', head: true }).gte('created_at', wibDayStart()).eq('ok', true);
         const { count: month } = await admin.from('bot_questions').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).eq('ok', true);
         return json({
-          ...lim, provider: c.provider, daily_cap: c.dailyCap, extra: c.extra, uses_redraw_key: c.usesRedrawKey, ready: !!c.key,
-          providers: Object.fromEntries(PROVIDERS.map((p) => [p, { name: PROVIDER_NAME[p], set: !!c.keys[p], masked: c.keys[p] ? mask(c.keys[p]) : '', model: c.models[p], default_model: DEFAULT_MODEL[p] }])),
+          ...lim, daily_cap: c.dailyCap, extra: c.extra, ready: !!c.active, active: c.active?.id || '',
+          apis: c.apis.map((x) => ({ id: x.id, name: x.name, base_url: x.base_url, model: x.model, masked: mask(x.key) })),
           last_error: le?.value || '', stat: { today: today ?? 0, month: month ?? 0 },
         });
       }
@@ -303,20 +299,6 @@ Deno.serve(async (req) => {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
         const now = new Date().toISOString();
         const rows: { key: string; value: string; updated_at: string }[] = [];
-        const provider = (PROVIDERS as string[]).includes(String(body.provider)) ? String(body.provider) as Provider : 'gemini';
-        rows.push({ key: 'bot_provider', value: provider, updated_at: now });
-        const key = String(body.key ?? '').trim();
-        if (key) {
-          if (key.length < 20 || key.length > 300 || /\s/.test(key)) throw new HttpError(400, 'Format API key tidak valid.');
-          if (provider === 'anthropic' && !key.startsWith('sk-ant-')) throw new HttpError(400, 'API key Anthropic diawali "sk-ant-".');
-          if ((provider === 'openai' || provider === 'deepseek') && !key.startsWith('sk-')) throw new HttpError(400, `API key ${PROVIDER_NAME[provider]} diawali "sk-".`);
-          rows.push({ key: 'bot_key_' + provider, value: key, updated_at: now });
-        }
-        const model = String(body.model ?? '').trim();
-        if (model) {
-          if (!/^[a-z0-9._:\-/]{3,80}$/i.test(model)) throw new HttpError(400, 'Nama model tidak valid.');
-          rows.push({ key: 'bot_model_' + provider, value: model, updated_at: now });
-        }
         if (body.daily_cap !== undefined && body.daily_cap !== '') {
           const cap = Number(body.daily_cap);
           if (!Number.isInteger(cap) || cap < 0 || cap > 100000) throw new HttpError(400, 'Batas harian seluruh situs harus angka 0–100000.');
@@ -331,38 +313,86 @@ Deno.serve(async (req) => {
             { key: 'bot_limit_user', value: String(lu), updated_at: now }, { key: 'bot_limit_guest', value: String(lg), updated_at: now }]);
           if (se) throw new HttpError(500, 'Gagal menyimpan batas pertanyaan.');
         }
-        const { error } = await admin.from('app_secrets').upsert(rows);
-        if (error) throw new HttpError(500, 'Gagal menyimpan pengaturan.');
+        if (rows.length) { const { error } = await admin.from('app_secrets').upsert(rows); if (error) throw new HttpError(500, 'Gagal menyimpan pengaturan.'); }
         return json({ message: 'Pengaturan bot disimpan.' });
+      }
+
+      case 'api_save': {
+        if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
+        const c = await conf(admin);
+        const id = String(body.id ?? '');
+        const old = c.apis.find((x) => x.id === id);
+        const name = clean(body.name, 40);
+        if (!name) throw new HttpError(400, 'Nama API wajib diisi.');
+        const base_url = cleanBase(body.base_url);
+        const key = String(body.key ?? '').trim() || old?.key || '';
+        if (key.length < 8 || key.length > 400 || /\s/.test(key)) throw new HttpError(400, 'API key wajib diisi (tanpa spasi).');
+        const model = String(body.model ?? '').trim();
+        if (!/^[a-z0-9._:@\-/]{2,100}$/i.test(model)) throw new HttpError(400, 'Nama model wajib diisi, contoh gemini-2.5-flash.');
+        const api: Api = { id: old?.id || crypto.randomUUID().slice(0, 8), name, base_url, key, model };
+        if (!old && c.apis.length >= MAX_APIS) throw new HttpError(400, `Maksimal ${MAX_APIS} API.`);
+        const apis = old ? c.apis.map((x) => (x.id === old.id ? api : x)) : [...c.apis, api];
+        await saveApis(admin, apis, c.active ? undefined : api.id);
+        const models = await listModels(base_url, key);
+        const known = !models.length || models.includes(model);
+        return json({ message: `API "${name}" disimpan.${known ? '' : ` Model "${model}" tidak ada di daftar model penyedia ini, cek lagi namanya.`}`, id: api.id, models });
+      }
+      case 'api_delete': {
+        if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
+        const c = await conf(admin);
+        const apis = c.apis.filter((x) => x.id !== String(body.id ?? ''));
+        await saveApis(admin, apis, c.active?.id === String(body.id) ? (apis[0]?.id || '') : undefined);
+        if (!apis.length) await admin.from('app_settings').upsert({ key: 'bot_enabled', value: '0', updated_at: new Date().toISOString() });
+        return json({ message: apis.length ? 'API dihapus.' : 'API dihapus. Bot disembunyikan karena belum ada API.' });
+      }
+      case 'api_use': {
+        if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
+        const c = await conf(admin);
+        const api = c.apis.find((x) => x.id === String(body.id ?? ''));
+        if (!api) throw new HttpError(404, 'API tidak ditemukan.');
+        await saveApis(admin, c.apis, api.id);
+        return json({ message: `Bot sekarang memakai "${api.name}".` });
+      }
+      case 'models': {
+        if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
+        const c = await conf(admin);
+        const old = c.apis.find((x) => x.id === String(body.id ?? ''));
+        const base = cleanBase(body.base_url || old?.base_url);
+        const key = String(body.key ?? '').trim() || old?.key || '';
+        if (!key) throw new HttpError(400, 'Isi API key dulu.');
+        const models = await listModels(base, key);
+        if (!models.length) throw new HttpError(400, 'Penyedia ini tidak memberi daftar model, atau key/alamat salah. Isi nama model secara manual.');
+        return json({ models });
       }
 
       case 'test': {
         // A real question through the saved key and model, so the admin sees what customers will get.
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
         const c = await conf(admin);
-        if (!c.key) throw new HttpError(400, 'API key untuk penyedia ini belum diisi.');
+        const api = c.apis.find((x) => x.id === String(body.id ?? '')) || c.active;
+        if (!api) throw new HttpError(400, 'Tambahkan API AI dulu.');
         const s = await settings(admin);
         const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
         try {
           const q = clean(body.question, MAX_QUESTION) || 'Berapa harga paket kredit paling murah dan bagaimana cara bayarnya?';
-          const answer = await callAI(c, systemPrompt(await knowledge(admin, s, c.extra), ''), [{ role: 'user', content: q }], ctl.signal);
-          return json({ message: `Terhubung ke ${PROVIDER_NAME[c.provider]} (${c.model}).`, question: q, answer });
+          const answer = await callAI(api, systemPrompt(await knowledge(admin, s, c.extra), ''), [{ role: 'user', content: q }], ctl.signal);
+          if (!answer) throw new Error('jawaban kosong');
+          return json({ message: `Terhubung ke "${api.name}" (${api.model}).`, question: q, answer });
         } catch (e) {
           const msg = (e as Error)?.name === 'AbortError' ? 'waktu habis' : String((e as Error)?.message || e);
           let hint = '';
-          if (c.provider === 'gemini' && /not found|404/i.test(msg)) {
-            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': c.key } }).catch(() => null);
-            const names = r?.ok ? ((await r.json()).models || []).map((m: { name: string }) => m.name.replace(/^models\//, '')).filter((n: string) => /flash/.test(n) && !/(image|tts|audio|live|embedding)/.test(n)).slice(0, 6) : [];
-            if (names.length) hint = ' Model yang tersedia, misalnya: ' + names.join(', ');
+          if (/model|not found|404/i.test(msg)) {
+            const names = await listModels(api.base_url, api.key);
+            if (names.length) hint = ' Contoh model yang tersedia: ' + names.slice(0, 8).join(', ');
           }
-          throw new HttpError(400, `${PROVIDER_NAME[c.provider]} menolak: ${msg}.${hint}`);
+          throw new HttpError(400, `"${api.name}" menolak: ${msg}.${hint}`);
         } finally { clearTimeout(timer); }
       }
 
       case 'set_enabled': {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
         const on = body.enabled === true;
-        if (on && !(await conf(admin)).key) throw new HttpError(400, 'Isi API key dulu sebelum membuka bot untuk pelanggan.');
+        if (on && !(await conf(admin)).active) throw new HttpError(400, 'Tambahkan API AI dulu sebelum membuka bot untuk pelanggan.');
         const { error } = await admin.from('app_settings').upsert({ key: 'bot_enabled', value: on ? '1' : '0', updated_at: new Date().toISOString() });
         if (error) throw new HttpError(500, 'Gagal menyimpan.');
         return json({ enabled: on, message: on ? 'Bot bantuan sekarang tampil untuk pelanggan.' : 'Bot bantuan disembunyikan dari pelanggan.' });

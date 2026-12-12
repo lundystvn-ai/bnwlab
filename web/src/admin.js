@@ -536,20 +536,37 @@ export function mount(host) {
     try { st = await invoke('help-bot', { action: 'config_status' }); }
     catch (e) { body().innerHTML = notice(esc(e.message), 'error'); return; }
     if (!alive) return;
-    let prov = st.provider;
-    const P = st.providers;
-    const KEY_HINT = { gemini: 'AIza…', openai: 'sk-…', anthropic: 'sk-ant-…', deepseek: 'sk-…' };
-    const WHERE = { gemini: 'aistudio.google.com → Get API key', openai: 'platform.openai.com → API keys', anthropic: 'console.anthropic.com → API Keys', deepseek: 'platform.deepseek.com → API keys' };
-    const keyPane = (p) => {
-      const x = P[p];
-      const status = x.set ? `<span class="badge b-success">API key tersimpan</span> <span class="xs mono muted">${esc(x.masked)}</span>`
-        : p === 'gemini' && st.uses_redraw_key ? '<span class="badge b-accent">Memakai key Google dari Redraw AI</span>'
-        : '<span class="badge b-danger">Belum diisi</span>';
-      return `<div class="row"><span class="lbl" style="width:110px">Status</span>${status}</div>
-        <div class="field"><label for="btKey">API key ${esc(x.name)} ${x.set ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="btKey" type="password" autocomplete="off" spellcheck="false" placeholder="${KEY_HINT[p]}">
-          <span class="xs muted">Ambil di ${WHERE[p]}.${p === 'gemini' ? ' Kalau dikosongkan, bot memakai API key Google dari tab Redraw AI.' : ''}</span></div>
-        <div class="field"><label for="btModel">Model</label><input id="btModel" class="mono" spellcheck="false" value="${esc(x.model)}"><span class="xs muted">Default ${esc(x.default_model)} (cepat dan murah). Ganti hanya kalau penyedia mengganti nama model.</span></div>`;
-    };
+    // Example addresses for the URL field (any OpenAI-compatible chat API works).
+    const EXAMPLES = [
+      ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-flash'],
+      ['OpenAI', 'https://api.openai.com/v1', 'gpt-5-mini'],
+      ['DeepSeek', 'https://api.deepseek.com', 'deepseek-chat'],
+      ['OpenRouter', 'https://openrouter.ai/api/v1', 'google/gemini-2.5-flash'],
+      ['Groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'],
+      ['Anthropic Claude', 'https://api.anthropic.com/v1', 'claude-haiku-4-5'],
+    ];
+    const apiList = st.apis.length ? `<div class="bot-apis">${st.apis.map((x) => `
+      <div class="bot-api${x.id === st.active ? ' on' : ''}">
+        <div class="bot-api-main"><b>${esc(x.name)}</b> ${x.id === st.active ? '<span class="badge b-success">Dipakai bot</span>' : ''}
+          <div class="xs mono muted bot-api-url" title="${esc(x.base_url)}">${esc(x.base_url)}</div>
+          <div class="xs muted">Model <span class="mono">${esc(x.model)}</span> · key <span class="mono">${esc(x.masked)}</span></div></div>
+        <div class="bot-api-act">${x.id === st.active ? '' : `<button class="btn btn-secondary btn-sm" data-api-use="${esc(x.id)}">Pakai</button>`}<button class="btn btn-quiet btn-sm" data-api-edit="${esc(x.id)}">Ubah</button><button class="btn btn-quiet btn-sm" data-api-del="${esc(x.id)}" aria-label="Hapus ${esc(x.name)}">${icon('trash', 'i i-sm')}</button></div>
+      </div>`).join('')}</div>`
+      : '<div class="empty">Belum ada API. Tambahkan minimal satu supaya bot bisa menjawab.</div>';
+    const apiForm = `<form class="stack" id="apiForm" style="border:1px solid var(--color-border);border-radius:var(--radius-md);padding:12px">
+        <input type="hidden" id="apiId">
+        <b id="apiFormTitle">Tambah API AI</b>
+        <div class="field"><label for="apiName">Nama</label><input id="apiName" maxlength="40" placeholder="Contoh: Gemini bot"></div>
+        <div class="field"><label for="apiBase">Alamat API (format OpenAI)</label><input id="apiBase" class="mono" spellcheck="false" list="apiBaseList" placeholder="https://…">
+          <datalist id="apiBaseList">${EXAMPLES.map(([n, u]) => `<option value="${u}">${n}</option>`).join('')}</datalist>
+          <span class="xs muted">Klik kolom untuk contoh alamat. Bisa penyedia apa saja yang mendukung format chat OpenAI.</span></div>
+        <div class="field"><label for="apiKey">API key <span class="muted" id="apiKeyNote"></span></label><input id="apiKey" type="password" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label for="apiModel">Model</label>
+          <div class="row"><input id="apiModel" class="mono" spellcheck="false" list="apiModelList" placeholder="gemini-2.5-flash" style="flex:1"><datalist id="apiModelList"></datalist><button type="button" class="btn btn-secondary btn-sm" id="apiModels">Ambil daftar model</button></div>
+          <span class="xs muted" id="apiModelHint">Pilih model yang cepat dan murah (flash / mini / chat).</span></div>
+        <div class="row"><button class="btn btn-primary" type="submit">Simpan API</button><button class="btn btn-quiet" type="button" id="apiCancel" hidden>Batal ubah</button></div>
+        <div id="apiMsg"></div>
+      </form>`;
     const lastErr = st.last_error ? notice(`<b>Error bot terakhir:</b> <span class="xs mono" style="word-break:break-word">${esc(st.last_error)}</span><br><span class="xs">Pertanyaan yang gagal tidak dihitung ke jatah pelanggan. Kalau isinya soal saldo, billing, atau quota: isi saldo di dashboard penyedia AI.</span>`, 'warn') : '';
     body().innerHTML = `
       <div class="two">
@@ -558,10 +575,12 @@ export function mount(host) {
             <p class="small muted" style="margin:2px 0 0">Tombol <b>Tanya</b> di halaman depan, Support, dan Kredit. Bot menjawab soal alat, kredit, harga, dan cara bayar memakai data situs terbaru. Pertanyaan soal akun atau pembayaran tertentu diarahkan ke Support / DM Instagram.</p></div>
             <span class="grow"></span>${st.enabled ? '<span class="badge b-success">Tampil untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
           ${lastErr}
-          <form class="stack" id="btForm">
-            <div class="field"><label>Penyedia AI</label>
-              <div class="seg" role="radiogroup" id="btProv">${Object.keys(P).map((p) => `<button type="button" role="radio" data-p="${p}" aria-checked="${p === prov}">${esc(P[p].name.replace('Google ', '').replace('Anthropic ', ''))}</button>`).join('')}</div></div>
-            <div class="stack" id="btPane">${keyPane(prov)}</div>
+          <h3 style="margin:0;font-size:var(--text-base)">API AI untuk bot</h3>
+          <p class="xs muted" style="margin:0">Key khusus bot, terpisah dari Redraw AI. Bot memakai API yang ditandai <b>Dipakai bot</b>.</p>
+          <div id="apiList">${apiList}</div>
+          ${apiForm}
+          <form class="stack" id="btForm" style="border-top:1px solid var(--color-border);padding-top:12px">
+
             <div class="field"><label>Batas pertanyaan per hari</label>
               <div class="ai-price-grid">
                 <label><span class="xs muted">Pelanggan (login)</span><input id="btLu" type="number" min="1" max="100" step="1" value="${esc(st.user)}"></label>
@@ -572,7 +591,7 @@ export function mount(host) {
             <div class="field"><label for="btExtra">Info tambahan untuk bot <span class="muted">(opsional)</span></label>
               <textarea id="btExtra" rows="5" maxlength="4000" placeholder="Contoh:&#10;- Jam balas admin: 09.00–21.00 WIB.&#10;- Promo Desember: …&#10;- Rekomendasi LPI untuk kaos hitam: 45.">${esc(st.extra || '')}</textarea>
               <span class="xs muted">Harga paket, biaya kredit, cara bayar, dan promo sudah dibaca otomatis dari pengaturan situs. Isi di sini hanya hal lain yang ingin bot ketahui.</span></div>
-            <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan</button></div>
+            <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan batas &amp; info</button></div>
           </form>
           <div id="btMsg"></div>
           <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
@@ -584,7 +603,7 @@ export function mount(host) {
           <h2 style="margin:0;font-size:var(--text-lg)">Uji bot</h2>
           <form class="stack" id="btTestForm">
             <div class="field"><label for="btQ">Pertanyaan uji</label><input id="btQ" maxlength="500" value="Berapa harga paket kredit paling murah dan bagaimana cara bayarnya?"></div>
-            <div class="row"><button class="btn btn-secondary" type="submit" id="btTest">Uji bot</button><span class="xs muted">Memakai API key yang sudah disimpan. Tidak dihitung ke jatah.</span></div>
+            <div class="row"><button class="btn btn-secondary" type="submit" id="btTest">Uji bot</button><span class="xs muted">Memakai API yang sedang dipakai bot. Tidak dihitung ke jatah.</span></div>
           </form>
           <div id="btTestOut"></div>
           <div class="metrics"><div class="metric"><div class="label">Dijawab hari ini</div><div class="value">${num(st.stat.today)}</div></div><div class="metric"><div class="label">30 hari</div><div class="value">${num(st.stat.month)}</div></div></div>
@@ -611,16 +630,52 @@ export function mount(host) {
     };
     recent();
     $('btReload').onclick = recent;
-    $('btProv').onclick = (e) => {
-      const b = e.target.closest('[data-p]'); if (!b) return; prov = b.dataset.p;
-      $('btProv').querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-      $('btPane').innerHTML = keyPane(prov);
+    const fillForm = (x) => {
+      $('apiId').value = x?.id || ''; $('apiName').value = x?.name || ''; $('apiBase').value = x?.base_url || ''; $('apiModel').value = x?.model || ''; $('apiKey').value = '';
+      $('apiKey').placeholder = x ? 'kosongkan kalau tidak diganti' : '';
+      $('apiKeyNote').textContent = x ? `(tersimpan ${x.masked})` : '';
+      $('apiFormTitle').textContent = x ? `Ubah API "${x.name}"` : 'Tambah API AI';
+      $('apiCancel').hidden = !x; $('apiMsg').innerHTML = '';
+    };
+    $('apiBase').addEventListener('change', () => {
+      const ex = EXAMPLES.find(([, u]) => u === $('apiBase').value.trim());
+      if (ex) { if (!$('apiName').value.trim()) $('apiName').value = ex[0]; if (!$('apiModel').value.trim()) $('apiModel').value = ex[2]; }
+    });
+    $('apiCancel').onclick = () => fillForm(null);
+    $('apiModels').onclick = async () => {
+      const b = $('apiModels'); b.disabled = true; $('apiModelHint').textContent = 'Mengambil daftar model…';
+      try {
+        const { models } = await invoke('help-bot', { action: 'models', id: $('apiId').value, base_url: $('apiBase').value.trim(), key: $('apiKey').value.trim() });
+        $('apiModelList').innerHTML = models.map((m) => `<option value="${esc(m)}">`).join('');
+        $('apiModelHint').textContent = `${models.length} model ditemukan. Klik kolom Model untuk memilih.`;
+      } catch (err) { $('apiModelHint').textContent = err.message; }
+      b.disabled = false;
+    };
+    $('apiForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.submitter; if (btn) btn.disabled = true;
+      try {
+        const r = await invoke('help-bot', { action: 'api_save', id: $('apiId').value, name: $('apiName').value.trim(), base_url: $('apiBase').value.trim(), key: $('apiKey').value.trim(), model: $('apiModel').value.trim() });
+        toast(r.message); await botTab();
+      } catch (err) { $('apiMsg').innerHTML = notice(esc(err.message), 'error'); if (btn) btn.disabled = false; }
+    };
+    $('apiList').onclick = async (e) => {
+      const use = e.target.closest('[data-api-use]'), edit = e.target.closest('[data-api-edit]'), del = e.target.closest('[data-api-del]');
+      if (edit) { fillForm(st.apis.find((x) => x.id === edit.dataset.apiEdit)); $('apiForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      try {
+        if (use) { const r = await invoke('help-bot', { action: 'api_use', id: use.dataset.apiUse }); toast(r.message); await botTab(); }
+        if (del) {
+          const x = st.apis.find((a) => a.id === del.dataset.apiDel);
+          if (!(await confirmBox({ title: `Hapus API "${x?.name}"?`, body: 'API key-nya ikut dihapus dari server.', okLabel: 'Hapus', danger: true }))) return;
+          const r = await invoke('help-bot', { action: 'api_delete', id: del.dataset.apiDel }); toast(r.message); await botTab();
+        }
+      } catch (err) { $('btMsg').innerHTML = notice(esc(err.message), 'error'); }
     };
     $('btForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.submitter; if (btn) btn.disabled = true;
       try {
-        const r = await invoke('help-bot', { action: 'save_config', provider: prov, key: $('btKey').value.trim(), model: $('btModel').value.trim(), daily_cap: $('btCap').value.trim(), limit_user: Number($('btLu').value), limit_guest: Number($('btLg').value), extra: $('btExtra').value });
+        const r = await invoke('help-bot', { action: 'save_config', daily_cap: $('btCap').value.trim(), limit_user: Number($('btLu').value), limit_guest: Number($('btLg').value), extra: $('btExtra').value });
         toast(r.message); await botTab();
       } catch (err) { $('btMsg').innerHTML = notice(esc(err.message), 'error'); if (btn) btn.disabled = false; }
     };
