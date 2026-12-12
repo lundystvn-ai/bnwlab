@@ -20,6 +20,7 @@ const defaults = {
   kontakWhatsApp: '',
   aiEnabled: false,
   aiCreate: { enabled: false, cost: 30 },   // "Buat Gambar AI" (Admin → Redraw AI)
+  bot: { enabled: false },                  // Bot Bantuan (Admin → Bot Bantuan)
   tutorials: {},   // { tool route: Instagram/YouTube link }, set in Admin → Tutorial
   aiPrices: { cost: { '2K': 20, '4K': 30 }, revise: { '2K': 6, '4K': 8 } },
   qrisStatic: '00020101021126610014COM.GO-JEK.WWW01189360091436811269360210G6811269360303UMI51440014ID.CO.QRIS.WWW0215ID10264964273150303UMI5204739353033605802ID5925bnwlabstudio, Jasa Keaman6013TEBING TINGGI61052063162070703A0163041323',

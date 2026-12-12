@@ -9,6 +9,7 @@ import { lang, L, setLang } from './i18n.js';
 import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
 import { syncTutorialButton } from './tutorial.js';
+import { initHelpBot } from './helpbot.js';
 
 
 // After a new deploy, a tab opened earlier still points at renamed chunks. Reload once to pick up the new build.
@@ -206,6 +207,7 @@ applyStaticText();
   if (authInUrl && state.user && !APP_ROUTES.includes(routeFromHash())) { history.replaceState(null, '', location.pathname + '#editor'); }
   await render();
   const p = $('prices'); if (p) p.innerHTML = pricing();
+  initHelpBot();
 })().catch((e) => {
   console.error(e);
   view.innerHTML = `<div class="page-in"><div class="notice error">${L('Gagal memulai', 'Failed to start')}: ${String(e.message || e)}</div></div>`;

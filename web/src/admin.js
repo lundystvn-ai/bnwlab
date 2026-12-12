@@ -24,6 +24,7 @@ export function mount(host) {
       <button role="tab" data-tab="unduhan">Riwayat unduhan</button>
       <button role="tab" data-tab="qris">QRIS &amp; notifikasi</button>
       <button role="tab" data-tab="ai">Redraw AI</button>
+      <button role="tab" data-tab="bot">Bot Bantuan</button>
       <button role="tab" data-tab="tutorial">Tutorial</button>
       <button role="tab" data-tab="koneksi">Akun BigJPG</button>
     </nav>
@@ -41,6 +42,7 @@ export function mount(host) {
     if (tab === 'qris') return qris();
     if (tab === 'support') return support();
     if (tab === 'ai') return aiTab();
+    if (tab === 'bot') return botTab();
     if (tab === 'tutorial') return tutorialTab();
     if (tab === 'unduhan') { const m = await import('./history.js'); const box = document.createElement('div'); body().replaceChildren(box); settingsUnmount = m.mount(box, { embedded: true }) || null; return; }
     if (tab === 'koneksi') { const m = await import('./settings.js'); const box = document.createElement('div'); body().replaceChildren(box); settingsUnmount = m.mount(box, { embedded: true }) || null; }
@@ -526,6 +528,122 @@ export function mount(host) {
   }
 
   // ---------- Redraw AI: API key, provider, on/off ----------
+  // Bot Bantuan: AI that answers customer questions (Edge Function help-bot). Keys stay on the server.
+  async function botTab() {
+    const { invoke } = await import('./supa.js');
+    body().innerHTML = '<div class="empty">Memuat…</div>';
+    let st;
+    try { st = await invoke('help-bot', { action: 'config_status' }); }
+    catch (e) { body().innerHTML = notice(esc(e.message), 'error'); return; }
+    if (!alive) return;
+    let prov = st.provider;
+    const P = st.providers;
+    const KEY_HINT = { gemini: 'AIza…', openai: 'sk-…', anthropic: 'sk-ant-…', deepseek: 'sk-…' };
+    const WHERE = { gemini: 'aistudio.google.com → Get API key', openai: 'platform.openai.com → API keys', anthropic: 'console.anthropic.com → API Keys', deepseek: 'platform.deepseek.com → API keys' };
+    const keyPane = (p) => {
+      const x = P[p];
+      const status = x.set ? `<span class="badge b-success">API key tersimpan</span> <span class="xs mono muted">${esc(x.masked)}</span>`
+        : p === 'gemini' && st.uses_redraw_key ? '<span class="badge b-accent">Memakai key Google dari Redraw AI</span>'
+        : '<span class="badge b-danger">Belum diisi</span>';
+      return `<div class="row"><span class="lbl" style="width:110px">Status</span>${status}</div>
+        <div class="field"><label for="btKey">API key ${esc(x.name)} ${x.set ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="btKey" type="password" autocomplete="off" spellcheck="false" placeholder="${KEY_HINT[p]}">
+          <span class="xs muted">Ambil di ${WHERE[p]}.${p === 'gemini' ? ' Kalau dikosongkan, bot memakai API key Google dari tab Redraw AI.' : ''}</span></div>
+        <div class="field"><label for="btModel">Model</label><input id="btModel" class="mono" spellcheck="false" value="${esc(x.model)}"><span class="xs muted">Default ${esc(x.default_model)} (cepat dan murah). Ganti hanya kalau penyedia mengganti nama model.</span></div>`;
+    };
+    const lastErr = st.last_error ? notice(`<b>Error bot terakhir:</b> <span class="xs mono" style="word-break:break-word">${esc(st.last_error)}</span><br><span class="xs">Pertanyaan yang gagal tidak dihitung ke jatah pelanggan. Kalau isinya soal saldo, billing, atau quota: isi saldo di dashboard penyedia AI.</span>`, 'warn') : '';
+    body().innerHTML = `
+      <div class="two">
+        <section class="card stack">
+          <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Bot Bantuan</h2>
+            <p class="small muted" style="margin:2px 0 0">Tombol <b>Tanya</b> di halaman depan, Support, dan Kredit. Bot menjawab soal alat, kredit, harga, dan cara bayar memakai data situs terbaru. Pertanyaan soal akun atau pembayaran tertentu diarahkan ke Support / DM Instagram.</p></div>
+            <span class="grow"></span>${st.enabled ? '<span class="badge b-success">Tampil untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
+          ${lastErr}
+          <form class="stack" id="btForm">
+            <div class="field"><label>Penyedia AI</label>
+              <div class="seg" role="radiogroup" id="btProv">${Object.keys(P).map((p) => `<button type="button" role="radio" data-p="${p}" aria-checked="${p === prov}">${esc(P[p].name.replace('Google ', '').replace('Anthropic ', ''))}</button>`).join('')}</div></div>
+            <div class="stack" id="btPane">${keyPane(prov)}</div>
+            <div class="field"><label>Batas pertanyaan per hari</label>
+              <div class="ai-price-grid">
+                <label><span class="xs muted">Pelanggan (login)</span><input id="btLu" type="number" min="1" max="100" step="1" value="${esc(st.user)}"></label>
+                <label><span class="xs muted">Pengunjung (belum login)</span><input id="btLg" type="number" min="0" max="100" step="1" value="${esc(st.guest)}"></label>
+                <label><span class="xs muted">Seluruh situs</span><input id="btCap" type="number" min="0" max="100000" step="1" value="${esc(st.daily_cap)}"></label>
+              </div>
+              <span class="xs muted">Jatah pengunjung dihitung per alamat internet. Pengunjung 0 = harus login dulu. Batas seluruh situs melindungi saldo AI (0 = tanpa batas). Admin tidak dibatasi.</span></div>
+            <div class="field"><label for="btExtra">Info tambahan untuk bot <span class="muted">(opsional)</span></label>
+              <textarea id="btExtra" rows="5" maxlength="4000" placeholder="Contoh:&#10;- Jam balas admin: 09.00–21.00 WIB.&#10;- Promo Desember: …&#10;- Rekomendasi LPI untuk kaos hitam: 45.">${esc(st.extra || '')}</textarea>
+              <span class="xs muted">Harga paket, biaya kredit, cara bayar, dan promo sudah dibaca otomatis dari pengaturan situs. Isi di sini hanya hal lain yang ingin bot ketahui.</span></div>
+            <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan</button></div>
+          </form>
+          <div id="btMsg"></div>
+          <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
+            <span class="small">Untuk pelanggan:</span>
+            <div class="seg" role="radiogroup" id="btOn" style="min-width:260px"><button role="radio" data-on="0" aria-checked="${!st.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${st.enabled}">Tampilkan</button></div>
+          </div>
+        </section>
+        <section class="card stack">
+          <h2 style="margin:0;font-size:var(--text-lg)">Uji bot</h2>
+          <form class="stack" id="btTestForm">
+            <div class="field"><label for="btQ">Pertanyaan uji</label><input id="btQ" maxlength="500" value="Berapa harga paket kredit paling murah dan bagaimana cara bayarnya?"></div>
+            <div class="row"><button class="btn btn-secondary" type="submit" id="btTest">Uji bot</button><span class="xs muted">Memakai API key yang sudah disimpan. Tidak dihitung ke jatah.</span></div>
+          </form>
+          <div id="btTestOut"></div>
+          <div class="metrics"><div class="metric"><div class="label">Dijawab hari ini</div><div class="value">${num(st.stat.today)}</div></div><div class="metric"><div class="label">30 hari</div><div class="value">${num(st.stat.month)}</div></div></div>
+          <p class="xs muted" style="margin:0">API key hanya disimpan di server dan tidak pernah dikirim ke browser pelanggan. Jangan kirim key lewat chat atau WhatsApp. Biaya per pertanyaan dengan model murah biasanya di bawah Rp50.</p>
+        </section>
+      </div>
+      <section class="card stack" style="margin-top:16px">
+        <div class="toolbar" style="margin:0"><h2 style="margin:0;font-size:var(--text-lg)">Pertanyaan terbaru</h2><span class="grow"></span><button class="btn btn-secondary btn-sm" id="btReload">${icon('refresh', 'i i-sm')}Muat ulang</button></div>
+        <div id="btRecent"><div class="empty">Memuat…</div></div>
+        <p class="xs muted" style="margin:0">Disimpan 90 hari. Pakai untuk melihat apa yang sering ditanyakan, lalu tambahkan jawabannya di Info tambahan.</p>
+      </section>`;
+
+    const recent = async () => {
+      const box = $('btRecent'); if (!box) return;
+      try {
+        const { items } = await invoke('help-bot', { action: 'recent' });
+        if (!alive || !$('btRecent')) return;
+        box.innerHTML = items.length ? `<div class="table-wrap"><table><thead><tr><th style="width:130px">Waktu</th><th style="width:170px">Penanya</th><th>Pertanyaan &amp; jawaban</th></tr></thead><tbody>${items.map((r) => `
+          <tr><td class="xs">${esc(fmtDate(r.created_at))}${r.page ? `<br><span class="muted mono">${esc(r.page)}</span>` : ''}</td>
+          <td class="xs">${r.email ? esc(r.email) : '<span class="muted">Pengunjung</span>'}</td>
+          <td><div class="small"><b>${esc(r.question)}</b></div><div class="xs ${r.ok === false ? '' : 'muted'}" style="white-space:pre-wrap;margin-top:4px">${r.ok === false ? '<span class="badge b-danger">Gagal</span> ' : r.ok == null ? '<span class="badge">Diproses</span> ' : ''}${esc(String(r.answer || '').slice(0, 600))}</div></td></tr>`).join('')}</tbody></table></div>`
+          : '<div class="empty">Belum ada pertanyaan.</div>';
+      } catch (e) { box.innerHTML = notice(esc(e.message), 'error'); }
+    };
+    recent();
+    $('btReload').onclick = recent;
+    $('btProv').onclick = (e) => {
+      const b = e.target.closest('[data-p]'); if (!b) return; prov = b.dataset.p;
+      $('btProv').querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      $('btPane').innerHTML = keyPane(prov);
+    };
+    $('btForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.submitter; if (btn) btn.disabled = true;
+      try {
+        const r = await invoke('help-bot', { action: 'save_config', provider: prov, key: $('btKey').value.trim(), model: $('btModel').value.trim(), daily_cap: $('btCap').value.trim(), limit_user: Number($('btLu').value), limit_guest: Number($('btLg').value), extra: $('btExtra').value });
+        toast(r.message); await botTab();
+      } catch (err) { $('btMsg').innerHTML = notice(esc(err.message), 'error'); if (btn) btn.disabled = false; }
+    };
+    $('btTestForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const b = $('btTest'); b.disabled = true; $('btTestOut').innerHTML = '<div class="empty">Bot sedang menjawab…</div>';
+      try {
+        const r = await invoke('help-bot', { action: 'test', question: $('btQ').value.trim() });
+        $('btTestOut').innerHTML = `${notice(esc(r.message), 'ok')}<div class="card" style="background:var(--color-surface-2);margin-top:8px"><div class="xs muted">Jawaban bot:</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(r.answer)}</div></div>`;
+      } catch (err) { $('btTestOut').innerHTML = notice(esc(err.message), 'error'); }
+      b.disabled = false;
+    };
+    $('btOn').onclick = async (e) => {
+      const b = e.target.closest('[data-on]'); if (!b || b.getAttribute('aria-checked') === 'true') return;
+      const on = b.dataset.on === '1';
+      if (on && !(await confirmBox({ title: 'Tampilkan bot untuk pelanggan?', body: 'Tombol "Tanya" akan muncul di halaman depan, Support, dan Kredit untuk semua pengunjung. Uji dulu beberapa pertanyaan di sini.', okLabel: 'Tampilkan' }))) return;
+      try {
+        const r = await invoke('help-bot', { action: 'set_enabled', enabled: on });
+        cfg.bot.enabled = on; toast(r.message); await botTab();
+      } catch (err) { $('btMsg').innerHTML = notice(esc(err.message), 'error'); }
+    };
+  }
+
   async function aiTab() {
     const { invoke } = await import('./supa.js');
     body().innerHTML = '<div class="empty">Memuat…</div>';

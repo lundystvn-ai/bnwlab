@@ -342,6 +342,7 @@ export async function loadSettings() {
     if (r.key === 'promo_welcome_hours') cfg.promoHours = Number(r.value) || 24;
     if (r.key === 'ai_enabled') cfg.aiEnabled = r.value === '1';
     if (r.key === 'ai_create_enabled') cfg.aiCreate.enabled = r.value === '1';
+    if (r.key === 'bot_enabled') cfg.bot.enabled = r.value === '1';
     if (r.key === 'ai_create_cost') { const n = Number(r.value); if (Number.isInteger(n) && n > 0) cfg.aiCreate.cost = n; }
     if (r.key === 'tutorials') cfg.tutorials = parseTutorials(r.value);
     if (r.key === 'ai_prices') { try { const p = JSON.parse(r.value); if (p?.cost?.['2K'] && p?.revise?.['2K']) cfg.aiPrices = p; } catch {} }
