@@ -222,6 +222,11 @@ export function mount(host) {
           </ol>
         </div>
       </div>
+      <form class="stack" id="mtTesters" style="border-top:1px solid var(--color-border);padding-top:12px">
+        <div class="field" style="margin:0"><label for="mtTestEmails">Akun uji coba Midtrans <span class="muted">(selalu bayar lewat Midtrans, pelanggan lain tidak terpengaruh)</span></label>
+          <div class="row"><input id="mtTestEmails" autocomplete="off" spellcheck="false" placeholder="email1@contoh.com, email2@contoh.com" style="flex:1;min-width:0"><button class="btn btn-secondary" type="submit">Simpan</button></div>
+          <p class="xs muted" style="margin:4px 0 0">Untuk petugas Midtrans saat memeriksa situs. Maksimal 5 email, pisahkan dengan koma. Kosongkan lalu Simpan untuk mematikan.</p></div>
+      </form>
       ${auto && st.mode !== 'production' ? notice('Pembeli sedang diarahkan ke Midtrans, tetapi mode masih Sandbox, jadi pembayaran mereka akan ditolak. Pilih cara bayar lain di kartu "Cara bayar yang dilihat pembeli".', 'error') : ''}`;
     $('mtCopy').onclick = async () => { try { await navigator.clipboard.writeText(st.webhook); toast('URL disalin.'); } catch { $('mtHook').select(); } };
     $('mtForm').onsubmit = async (e) => {
@@ -235,6 +240,14 @@ export function mount(host) {
       try { const r = await invoke('midtrans', { action: 'test' }); $('mtMsg').innerHTML = notice(esc(r.message), 'ok'); }
       catch (err) { $('mtMsg').innerHTML = notice(esc(err.message), 'error'); }
       finally { b.disabled = false; }
+    };
+    db.rpc('admin_pay_testers').then(({ data }) => { if ($('mtTestEmails')) $('mtTestEmails').value = (data || '').split(',').filter(Boolean).join(', '); });
+    $('mtTesters').onsubmit = async (e) => {
+      e.preventDefault();
+      const { data, error } = await db.rpc('admin_pay_testers', { p_emails: $('mtTestEmails').value });
+      if (error) { $('mtMsg').innerHTML = notice(esc(error.message), 'error'); return; }
+      $('mtTestEmails').value = (data || '').split(',').filter(Boolean).join(', ');
+      toast(data ? `Akun uji coba Midtrans: ${data.split(',').length} email.` : 'Akun uji coba Midtrans dimatikan.');
     };
     $('mtTry').onclick = async () => { const { topupDialog } = await import('./session.js'); topupDialog('Uji coba pembayaran otomatis (khusus admin).', { midtrans: true }); };
   }

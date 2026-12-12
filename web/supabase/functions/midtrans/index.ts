@@ -15,8 +15,11 @@ class HttpError extends Error { constructor(public status: number, message: stri
 
 const EXPIRY_MIN = 30;           // QRIS
 const VA_EXPIRY_HOURS = 24;     // bank transfer
-const VA_FEE = 5500;            // bank-transfer fee the customer pays on top of the pack price
-const QRIS_FEE_PER_MILLE = 7;     // 0.7% QRIS fee the customer pays on top of the pack price (rounded up to whole rupiah)
+// No surcharge: Bank Indonesia (PBI 23/6/PBI/2021 art. 52) does not allow passing payment fees on to the buyer,
+// so the buyer pays exactly the pack price and the merchant carries the Midtrans fee.
+const VA_FEE = 0;
+const QRIS_FEE_PER_MILLE = 0;
+const VA_MIN = 25000;             // bank transfer only from this pack price (its fixed fee is too heavy on small packs)
 const BANKS = ['bca', 'bni', 'bri', 'mandiri', 'permata', 'cimb'];
 type Admin = ReturnType<typeof createClient>;
 type Conf = { key: string; sig: string; mode: 'sandbox' | 'production' };
@@ -113,6 +116,8 @@ Deno.serve(async (req) => {
         if (method === 'va') {
           if (!BANKS.includes(bank)) throw new HttpError(400, 'Pilih bank untuk Virtual Account.');
         }
+        const { data: pk } = await admin.from('credit_packages').select('harga').eq('id', String(body.package ?? '')).maybeSingle();
+        if (method === 'va' && Number(pk?.harga ?? 0) < VA_MIN) throw new HttpError(400, 'Transfer bank tersedia untuk paket mulai Rp25.000. Pakai QRIS untuk paket ini.');
         const { data: t, error } = await userClient.rpc('create_topup', { p_package: String(body.package ?? '') });
         if (error) throw new HttpError(400, /too_many_pending/.test(error.message) ? 'Terlalu banyak pembayaran yang belum selesai. Selesaikan atau batalkan dulu.' : /package_not_found/.test(error.message) ? 'Paket tidak ditemukan.' : 'Pembayaran gagal dibuat.');
         const pay = t as { id: string; package: string; nama: string; kredit: number; harga: number };

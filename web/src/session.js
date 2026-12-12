@@ -115,10 +115,12 @@ export async function loadPackages() {
 
 async function loadProfile(session) {
   const u = session.user;
-  const [p, w] = await Promise.all([
+  const [p, w, pm] = await Promise.all([
     db.from('profiles').select('username,user_role,wilayah_id').eq('id', u.id).maybeSingle(),
     db.from('wilayah').select('id,nama,timezone'),
+    db.rpc('my_pay_mode').then((r) => r, () => ({ data: null })),
   ]);
+  state.payOverride = pm?.data === 'midtrans' ? 'midtrans' : null;   // test accounts (Admin → Midtrans) always pay through Midtrans
   const username = p.data?.username || (u.email || 'pengguna').split('@')[0];
   state.user = { id: u.id, email: u.email };
   state.profile = { username, nama: username, user_role: p.data?.user_role || 'user', wilayah_id: p.data?.wilayah_id || 'web' };
@@ -136,7 +138,7 @@ export async function applySession(session) {
   if (state.user?.id !== session.user.id) await loadProfile(session);
 }
 export function clearSession() {
-  state.user = null; state.profile = null; state.credits = 0; state.welcome = null; emit();
+  state.user = null; state.profile = null; state.credits = 0; state.welcome = null; state.payOverride = null; emit();
 }
 export async function signOut() { await db.auth.signOut(); clearSession(); }
 
@@ -369,7 +371,7 @@ export async function topupDialog(reason = '', opts = {}) {
         </span>
         <b class="pack-price">${rupiah(p.harga)}</b>
       </button>`; }).join('')}</div>
-    <p class="muted small">${cfg.payMode === 'doku' || opts.doku
+    <p class="muted small">${(payMode() === 'doku' && !opts.midtrans) || opts.doku
       ? L('Bayar lewat halaman aman DOKU: QRIS, transfer bank (Virtual Account), atau e-wallet. Kredit masuk otomatis dan tidak hangus.', 'Pay on DOKU\'s secure page: QRIS, bank transfer (Virtual Account) or e-wallet. Credits arrive automatically and never expire.')
       : L('Bayar dengan QRIS dari e-wallet atau m-banking apa pun. Kredit tidak hangus.', 'Pay with QRIS from any Indonesian e-wallet or mobile banking app. Credits never expire.')}</p>
     <div id="tpMsg"></div>`);
@@ -381,10 +383,12 @@ export async function topupDialog(reason = '', opts = {}) {
   }));
 }
 
+// The payment customers see; a test account set in Admin → Midtrans always gets Midtrans.
+const payMode = () => state.payOverride || cfg.payMode;
 async function startTopup(packId, btn, opts = {}) {
   trackEvent('pack_click', packId);
-  if ((cfg.payMode === 'doku' && !opts.midtrans) || opts.doku) return dokuTopup(packId, btn);
-  if (cfg.payMode === 'midtrans' || opts.midtrans) return midtransTopup(packId, btn);
+  if ((payMode() === 'doku' && !opts.midtrans) || opts.doku) return dokuTopup(packId, btn);
+  if (payMode() === 'midtrans' || opts.midtrans) return midtransTopup(packId, btn);
   btn.disabled = true;
   let { data, error } = await db.rpc('create_topup', { p_package: packId });
   btn.disabled = false;
@@ -452,8 +456,7 @@ async function startTopup(packId, btn, opts = {}) {
 }
 
 // ---------- automatic payments through Midtrans: credits arrive by themselves after paying ----------
-const VA_FEE = 5500;     // shown to the customer; the server decides the real fee
-const qrisFee = (harga) => Math.ceil((harga * 7) / 1000);   // 0.7%, same rule as the server
+const VA_MIN = 25000;    // bank transfer only from this pack price, same rule as the server
 const BANKS = [['bca', 'BCA'], ['bni', 'BNI'], ['bri', 'BRI'], ['mandiri', 'Mandiri'], ['permata', 'Permata'], ['cimb', 'CIMB Niaga']];
 const bankName = (b) => (BANKS.find((x) => x[0] === b) || [b, String(b || '').toUpperCase()])[1];
 const fmtUntil = (d) => new Date(d).toLocaleString(L('id-ID', 'en-GB'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -527,14 +530,12 @@ function chooseMethod(pack) {
     <p class="muted">${L('Paket', 'Pack')} <b>${esc(pkgName(pack))}</b> · ${pack.kredit} ${L('kredit', 'credits')} · <b>${rupiah(pack.harga)}</b></p>
     <div class="pay-methods">
       <button class="pay-qris" data-method="qris">
-        <span class="pay-head"><span class="pack-name">QRIS <span class="badge b-success">${L('Disarankan', 'Recommended')}</span></span><b class="mono">${rupiah(pack.harga + qrisFee(pack.harga))}</b></span>
+        <span class="pay-head"><span class="pack-name">QRIS <span class="badge b-success">${L('Disarankan', 'Recommended')}</span></span><b class="mono">${rupiah(pack.harga)}</b></span>
         <span class="muted small">${L('Paling cepat: kredit masuk beberapa detik setelah bayar. Bisa dari GoPay, OVO, DANA, ShopeePay, atau m-banking apa pun.', 'Fastest: credits arrive seconds after you pay. Works with GoPay, OVO, DANA, ShopeePay or any banking app.')}</span>
-        <span class="xs muted">${L(`Termasuk biaya layanan 0,7% (${rupiah(qrisFee(pack.harga))})`, `Includes a 0.7% service fee (${rupiah(qrisFee(pack.harga))})`)}</span>
         <span class="btn btn-primary pay-qris-cta">${L('Bayar dengan QRIS', 'Pay with QRIS')}</span></button>
-      <div class="pay-va"><span class="pay-head"><span class="pack-name">${L('Atau transfer bank (Virtual Account)', 'Or bank transfer (Virtual Account)')}</span><b class="mono">${rupiah(pack.harga + VA_FEE)}</b></span>
-        <span class="xs muted">${L(`Termasuk biaya transfer bank ${rupiah(VA_FEE)}`, `Includes a ${rupiah(VA_FEE)} bank transfer fee`)}</span>
+      ${pack.harga >= VA_MIN ? `<div class="pay-va"><span class="pay-head"><span class="pack-name">${L('Atau transfer bank (Virtual Account)', 'Or bank transfer (Virtual Account)')}</span><b class="mono">${rupiah(pack.harga)}</b></span>
         <span class="muted small">${L('Dari m-banking, internet banking, atau ATM. Berlaku 24 jam. Kredit masuk setelah bank mengonfirmasi, biasanya beberapa menit.', 'From mobile banking, internet banking or an ATM. Valid for 24 hours. Credits arrive once the bank confirms, usually within a few minutes.')}</span>
-        <div class="bank-grid">${BANKS.map(([id, name]) => `<button class="btn btn-secondary" data-bank="${id}">${name}</button>`).join('')}</div></div>
+        <div class="bank-grid">${BANKS.map(([id, name]) => `<button class="btn btn-secondary" data-bank="${id}">${name}</button>`).join('')}</div></div>` : `<p class="xs muted" style="margin:0">${L('Transfer bank (Virtual Account) tersedia untuk paket mulai Rp25.000.', 'Bank transfer (Virtual Account) is available for packs from Rp25,000.')}</p>`}
     </div>
     <div id="tpMsg"></div>
     <div class="modal-actions"><button class="btn btn-quiet" id="tpBack">${L('Kembali', 'Back')}</button></div>`);
