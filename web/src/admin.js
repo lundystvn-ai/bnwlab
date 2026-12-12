@@ -222,6 +222,20 @@ export function mount(host) {
           </ol>
         </div>
       </div>
+      <div class="stack" style="border-top:1px solid var(--color-border);padding-top:12px">
+        <div><h3 style="margin:0;font-size:var(--text-md)">Kunci Sandbox untuk akun uji coba</h3>
+          <p class="xs muted" style="margin:2px 0 0">Terpisah dari kunci di atas. Akun uji coba (daftar di bawah) membayar lewat Sandbox dengan kunci ini, jadi petugas Midtrans bisa mencoba transaksi sebelum metode bayar Production aktif. Kunci di atas tidak berubah.</p></div>
+        <div class="row"><span class="lbl" style="width:110px">Server Key</span>${st.sb?.configured ? `<span class="badge b-success">Tersimpan</span> <span class="xs mono muted">${esc(st.sb.masked)}</span>` : '<span class="badge b-danger">Belum diisi</span>'}</div>
+        <div class="row"><span class="lbl" style="width:110px">Signature</span>${st.sb?.sig ? '<span class="badge b-success">Tersimpan</span>' : '<span class="badge">Belum diisi</span>'}</div>
+        <form class="stack" id="mtSbForm">
+          <div class="two" style="gap:12px">
+            <div class="field" style="margin:0"><label for="mtSbKey">Server Key Sandbox ${st.sb?.configured ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="mtSbKey" type="password" autocomplete="off" spellcheck="false" placeholder="SB-Mid-server-…"></div>
+            <div class="field" style="margin:0"><label for="mtSbSig">Signature Secret Key Sandbox ${st.sb?.sig ? '<span class="muted">(kosongkan kalau tidak diganti)</span>' : ''}</label><input id="mtSbSig" type="password" autocomplete="off" spellcheck="false" placeholder="Dari Access Keys (Sandbox)"></div>
+          </div>
+          <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan kunci Sandbox</button><button class="btn btn-secondary" type="button" id="mtSbTest"${st.sb?.configured ? '' : ' disabled'}>Tes koneksi Sandbox</button></div>
+          <p class="xs muted" style="margin:0">Ambil dari dashboard Midtrans dengan lingkungan <b>Sandbox</b>: Settings → Access Keys. Tempel juga Payment Notification URL di atas ke pengaturan Sandbox, supaya kredit uji coba masuk otomatis.</p>
+        </form>
+      </div>
       <form class="stack" id="mtTesters" style="border-top:1px solid var(--color-border);padding-top:12px">
         <div class="field" style="margin:0"><label for="mtTestEmails">Akun uji coba Midtrans <span class="muted">(selalu bayar lewat Midtrans, pelanggan lain tidak terpengaruh)</span></label>
           <div class="row"><input id="mtTestEmails" autocomplete="off" spellcheck="false" placeholder="email1@contoh.com, email2@contoh.com" style="flex:1;min-width:0"><button class="btn btn-secondary" type="submit">Simpan</button></div>
@@ -241,12 +255,24 @@ export function mount(host) {
       catch (err) { $('mtMsg').innerHTML = notice(esc(err.message), 'error'); }
       finally { b.disabled = false; }
     };
-    db.rpc('admin_pay_testers').then(({ data }) => { if ($('mtTestEmails')) $('mtTestEmails').value = (data || '').split(',').filter(Boolean).join(', '); });
+    $('mtSbForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.submitter; if (btn) btn.disabled = true;
+      try { const r = await invoke('midtrans', { action: 'save_config', slot: 'sb', sb_server_key: $('mtSbKey').value.trim(), sb_signature_key: $('mtSbSig').value.trim() }); toast(r.message); await midtransBox(); }
+      catch (err) { $('mtMsg').innerHTML = notice(esc(err.message), 'error'); if (btn) btn.disabled = false; }
+    };
+    $('mtSbTest').onclick = async () => {
+      const b = $('mtSbTest'); b.disabled = true;
+      try { const r = await invoke('midtrans', { action: 'test', slot: 'sb' }); $('mtMsg').innerHTML = notice(esc(r.message), 'ok'); }
+      catch (err) { $('mtMsg').innerHTML = notice(esc(err.message), 'error'); }
+      finally { b.disabled = false; }
+    };
+        db.rpc('admin_pay_testers').then(({ data }) => { if ($('mtTestEmails')) $('mtTestEmails').value = String(data || '').split(',').filter(Boolean).join(', '); });
     $('mtTesters').onsubmit = async (e) => {
       e.preventDefault();
       const { data, error } = await db.rpc('admin_pay_testers', { p_emails: $('mtTestEmails').value });
       if (error) { $('mtMsg').innerHTML = notice(esc(error.message), 'error'); return; }
-      $('mtTestEmails').value = (data || '').split(',').filter(Boolean).join(', ');
+      $('mtTestEmails').value = String(data || '').split(',').filter(Boolean).join(', ');
       toast(data ? `Akun uji coba Midtrans: ${data.split(',').length} email.` : 'Akun uji coba Midtrans dimatikan.');
     };
     $('mtTry').onclick = async () => { const { topupDialog } = await import('./session.js'); topupDialog('Uji coba pembayaran otomatis (khusus admin).', { midtrans: true }); };

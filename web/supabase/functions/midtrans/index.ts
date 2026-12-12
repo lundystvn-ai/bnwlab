@@ -3,6 +3,9 @@
 // Admin: config_status, save_config, test.
 // Midtrans: POST notification (webhook) with a SHA512 signature; every notification is checked again
 // with Midtrans' status API before credits are added. The server key never leaves the server.
+// Two key slots: the main one (mode Production or Sandbox, for customers) and a separate Sandbox slot used by
+// the test accounts (Admin → Midtrans) so Midtrans can review the site before Production channels are active.
+// Sandbox-slot orders are "BNWSB-<id>", main-slot orders "BNW-<id>", so every later check uses the right key.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
@@ -38,12 +41,16 @@ function safeEqual(a: string, b: string) {
   return x === 0;
 }
 
-async function conf(admin: Admin): Promise<Conf | null> {
-  const { data } = await admin.from('app_secrets').select('key,value').in('key', ['midtrans_server_key', 'midtrans_mode', 'midtrans_signature_key']);
+async function conf(admin: Admin, slot: 'main' | 'sb' = 'main'): Promise<Conf | null> {
+  const { data } = await admin.from('app_secrets').select('key,value').in('key', ['midtrans_server_key', 'midtrans_mode', 'midtrans_signature_key', 'midtrans_sb_server_key', 'midtrans_sb_signature_key']);
   const m = new Map((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]));
+  // New Midtrans dashboards (keys made after Oct 2026) sign notifications with a separate Signature Secret Key.
+  if (slot === 'sb') {
+    const key = String(m.get('midtrans_sb_server_key') ?? '');
+    return key ? { key, sig: String(m.get('midtrans_sb_signature_key') ?? '') || key, mode: 'sandbox' } : null;
+  }
   const key = String(m.get('midtrans_server_key') ?? '');
   if (!key) return null;
-  // New Midtrans dashboards (keys made after Oct 2026) sign notifications with a separate Signature Secret Key.
   return { key, sig: String(m.get('midtrans_signature_key') ?? '') || key, mode: m.get('midtrans_mode') === 'production' ? 'production' : 'sandbox' };
 }
 
@@ -56,8 +63,9 @@ async function mt(c: Conf, path: string, init: RequestInit = {}) {
   return { http: res.status, data: data as Record<string, unknown> };
 }
 
-const orderIdFor = (id: string) => 'BNW-' + id;
-const idFromOrder = (o: string) => (/^BNW-[0-9a-f-]{36}$/i.test(o) ? o.slice(4) : '');
+const orderIdFor = (id: string, sb = false) => (sb ? 'BNWSB-' : 'BNW-') + id;
+const idFromOrder = (o: string) => (/^BNW(SB)?-[0-9a-f-]{36}$/i.test(o) ? o.slice(o.indexOf('-') + 1) : '');
+const slotOf = (o: string) => (/^BNWSB-/i.test(o) ? 'sb' : 'main') as 'main' | 'sb';
 
 // Apply a Midtrans transaction (from the status API) to our payment row.
 async function apply(admin: Admin, tx: Record<string, unknown>) {
@@ -86,7 +94,7 @@ Deno.serve(async (req) => {
 
     // ---------- notification from Midtrans ----------
     if (!body.action && body.order_id && body.signature_key) {
-      const c = await conf(admin);
+      const c = await conf(admin, slotOf(String(body.order_id)));
       if (!c) return json({ error: 'not configured' }, 503);
       const expected = await sha512(String(body.order_id) + String(body.status_code) + String(body.gross_amount) + c.sig);
       if (!safeEqual(expected, String(body.signature_key).toLowerCase())) { console.error('notification signature mismatch', String(body.order_id)); return json({ error: 'invalid signature' }, 401); }
@@ -112,7 +120,9 @@ Deno.serve(async (req) => {
 
     switch (body.action) {
       case 'create': {
-        const c = await conf(admin);
+        // Test accounts use the Sandbox slot when it is filled; everyone else the main slot.
+        const sbConf = (await isTester()) ? await conf(admin, 'sb') : null;
+        const c = sbConf ?? await conf(admin);
         if (!c) throw new HttpError(503, 'Pembayaran otomatis belum aktif. Hubungi admin.');
         // Sandbox QRIS can be "paid" with Midtrans' simulator for free, so only the admin and the listed
         // test accounts (Admin → Midtrans, for Midtrans' own review) may use it.
@@ -127,7 +137,7 @@ Deno.serve(async (req) => {
         const { data: t, error } = await userClient.rpc('create_topup', { p_package: String(body.package ?? '') });
         if (error) throw new HttpError(400, /too_many_pending/.test(error.message) ? 'Terlalu banyak pembayaran yang belum selesai. Selesaikan atau batalkan dulu.' : /package_not_found/.test(error.message) ? 'Paket tidak ditemukan.' : 'Pembayaran gagal dibuat.');
         const pay = t as { id: string; package: string; nama: string; kredit: number; harga: number };
-        const orderId = orderIdFor(pay.id);
+        const orderId = orderIdFor(pay.id, !!sbConf);
         // The fee is decided here on the server and stored before Midtrans can report the payment.
         const fee = method === 'va' ? VA_FEE : Math.ceil((pay.harga * QRIS_FEE_PER_MILLE) / 1000);
         const total = pay.harga + fee;
@@ -172,7 +182,7 @@ Deno.serve(async (req) => {
         const { data: p } = await admin.from('payments').select('id,user_id,status,provider,provider_ref').eq('id', id).maybeSingle();
         if (!p || p.user_id !== user.id) throw new HttpError(404, 'Pembayaran tidak ditemukan.');
         if (p.status !== 'pending' || p.provider !== 'midtrans') return json({ status: p.status });
-        const c = await conf(admin);
+        const c = await conf(admin, slotOf(String(p.provider_ref)));
         if (!c) return json({ status: p.status });
         const s = await mt(c, `/v2/${encodeURIComponent(p.provider_ref)}/status`);
         if (s.http === 200 || String(s.data.status_code ?? '').startsWith('2')) {
@@ -183,9 +193,13 @@ Deno.serve(async (req) => {
       }
       case 'config_status': {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
-        const c = await conf(admin);
-        const { data: sg } = await admin.from('app_secrets').select('value').eq('key', 'midtrans_signature_key').maybeSingle();
-        return json({ configured: !!c, mode: c?.mode ?? 'sandbox', masked: c ? mask(c.key) : '', sig: !!sg?.value, webhook: `${url}/functions/v1/midtrans` });
+        const c = await conf(admin), sb = await conf(admin, 'sb');
+        const { data: sg } = await admin.from('app_secrets').select('key,value').in('key', ['midtrans_signature_key', 'midtrans_sb_signature_key']);
+        const has = (k: string) => !!(sg ?? []).find((r: { key: string; value: string }) => r.key === k && r.value);
+        return json({
+          configured: !!c, mode: c?.mode ?? 'sandbox', masked: c ? mask(c.key) : '', sig: has('midtrans_signature_key'), webhook: `${url}/functions/v1/midtrans`,
+          sb: { configured: !!sb, masked: sb ? mask(sb.key) : '', sig: has('midtrans_sb_signature_key') },
+        });
       }
       case 'save_config': {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
@@ -202,13 +216,28 @@ Deno.serve(async (req) => {
           if (sig.length < 16 || sig.length > 300 || /\s/.test(sig)) throw new HttpError(400, 'Format Signature Secret Key tidak valid.');
           rows.push({ key: 'midtrans_signature_key', value: sig, updated_at: new Date().toISOString() });
         }
+        if (body.slot === 'sb') {
+          // Sandbox slot only: leave the main slot and its mode as they are.
+          rows.length = 0;
+          const sk = String(body.sb_server_key ?? '').trim(), ss = String(body.sb_signature_key ?? '').trim();
+          if (sk) {
+            if (sk.length < 20 || sk.length > 200 || /\s/.test(sk)) throw new HttpError(400, 'Format Server Key Sandbox tidak valid.');
+            if (/^Mid-server-/.test(sk)) throw new HttpError(400, 'Ini Server Key Production. Untuk tempat Sandbox pakai Server Key dari lingkungan Sandbox (biasanya diawali SB-Mid-server-).');
+            rows.push({ key: 'midtrans_sb_server_key', value: sk, updated_at: new Date().toISOString() });
+          }
+          if (ss) {
+            if (ss.length < 16 || ss.length > 300 || /\s/.test(ss)) throw new HttpError(400, 'Format Signature Secret Key Sandbox tidak valid.');
+            rows.push({ key: 'midtrans_sb_signature_key', value: ss, updated_at: new Date().toISOString() });
+          }
+          if (!rows.length) throw new HttpError(400, 'Isi Server Key Sandbox dulu.');
+        }
         const { error } = await admin.from('app_secrets').upsert(rows);
         if (error) throw new HttpError(500, 'Gagal menyimpan pengaturan.');
-        return json({ message: 'Pengaturan Midtrans disimpan.' });
+        return json({ message: body.slot === 'sb' ? 'Kunci Sandbox disimpan.' : 'Pengaturan Midtrans disimpan.' });
       }
       case 'test': {
         if (!(await isAdmin())) throw new HttpError(403, 'Hanya admin.');
-        const c = await conf(admin);
+        const c = await conf(admin, body.slot === 'sb' ? 'sb' : 'main');
         if (!c) throw new HttpError(400, 'Server Key belum diisi.');
         const s = await mt(c, '/v2/BNW-cek-koneksi/status');
         const code = String(s.data.status_code ?? s.http);
