@@ -880,13 +880,13 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .feat-badge{position:absolute;top:12px;right:12px}
 @media (max-width:1000px){.tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){
-  .tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .tools-page a.card.feat{padding:14px}
-  .tools-page .feat .ic{width:34px;height:34px;margin-bottom:8px}
-  .tools-page .feat h3{font-size:var(--text-base);margin-bottom:4px}
-  .tools-page .feat p{font-size:var(--text-xs);line-height:1.45}
-  .tools-page .feat .meta{margin-top:8px;font-weight:600;color:var(--color-accent-text)}
-  .tools-page a.card.feat .open{display:none}
+  .tools-page .cards,#fitur .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tools-page a.card.feat,#fitur a.card.feat{padding:14px}
+  .tools-page .feat .ic,#fitur .feat .ic{width:34px;height:34px;margin-bottom:8px}
+  .tools-page .feat h3,#fitur .feat h3{font-size:var(--text-base);margin-bottom:4px}
+  .tools-page .feat p,#fitur .feat p{font-size:var(--text-xs);line-height:1.45}
+  .tools-page .feat .meta,#fitur .feat .meta{margin-top:8px;font-weight:600;color:var(--color-accent-text)}
+  .tools-page a.card.feat .open,#fitur a.card.feat .open{display:none}
   .tools-page .feat-badge{top:8px;right:8px}
 }
 
@@ -961,3 +961,23 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
   .wide-subs .d{flex-basis:100%;order:3;padding-left:26px;font-size:var(--text-xs)}
   .wide-subs .m{margin:0 0 0 auto}
 }
+
+/* Phones: the empty upload box stays small, so the settings and main button are visible right away */
+@media (hover:none){.dropzone>.muted{display:none}}
+@media (max-width:760px){
+  .dropzone{padding:18px 16px;gap:2px}
+  .dropzone .big{width:38px;height:38px;margin-bottom:4px}
+  .dropzone .big .i{width:18px;height:18px}
+  .dropzone strong{font-size:var(--text-base)}
+  .ws-view:has(>.dropzone:not([hidden])){min-height:0;padding:10px}
+  .ws-view>.dropzone{margin:0 auto}
+  .chk-view .chk-drop,.vec-drop{min-height:0}
+  .editor:has(#drop:not([hidden])){grid-template-rows:32px 190px auto}
+  .gs:has(#gsDropzone:not([hidden])){grid-template-rows:34px minmax(240px,40vh) auto}
+}
+@media (max-width:760px){
+  #upResult:has(>.empty){display:none}   /* Upscale: no empty "result goes here" box before a file is chosen */
+}
+@media (max-width:560px){.menu .menu-crumb{display:none}}   /* the tool tabs already say where you are */
+@media (max-width:760px){body:not(.is-auth) .up-hist{display:none}}   /* guests have no upscale history to show */
+@media (max-width:560px){#fitur .cards.c5>*{grid-column:auto}}

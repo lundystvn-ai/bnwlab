@@ -469,7 +469,7 @@ export function mount(host) {
     }
     const empty = !p.items.length, has = !!G.job.arts.length;
     $('gsEmpty').hidden = !empty;
-    $('gsEmptyTitle').textContent = has ? L('Desain belum muat di film', 'The designs do not fit yet') : L('Tarik desain ke sini', 'Drop designs here');
+    $('gsEmptyTitle').textContent = has ? L('Desain belum muat di film', 'The designs do not fit yet') : (matchMedia('(hover:none)').matches ? L('Ketuk untuk tambah desain', 'Tap to add designs') : L('Tarik desain ke sini', 'Drop designs here'));
     $('gsEmptyText').textContent = has ? L('Perkecil desain atau ubah ukuran film di tab Film.', 'Make designs smaller or change the film in the Film tab.') : L('atau klik untuk memilih · bisa banyak file sekaligus · bisa juga tempel (Ctrl+V)', 'or click to choose · several files at once · you can also paste (Ctrl+V)');
     $('gsSample').hidden = has;
     $('gsZoomVal').textContent = Math.round(100 * G.zoom) + '%';

@@ -59,6 +59,9 @@ async function render() {
   syncTutorialButton(route);
   if (route === 'pengaturan') { history.replaceState(null, '', '#admin/koneksi'); route = 'admin'; }
   if (route === 'riwayat') { history.replaceState(null, '', '#kredit'); route = 'kredit'; }
+  // Old homepage sections that are gone: send them somewhere useful.
+  if (route === 'redraw') { route = 'ai'; history.replaceState(null, '', '#ai'); }
+  if (route === 'cara') { route = 'fitur'; history.replaceState(null, '', '#fitur'); }
   // Bundled tools: "#studio" opens its first open tab.
   if (route === 'studio') { route = firstTab('studio', isAdmin()); history.replaceState(null, '', '#' + route); }
   track(route);
@@ -89,6 +92,8 @@ async function render() {
       : route === 'gambar' ? await import('./gen.js')
       : await import('./admin.js');
     unmount = mod.mount(host, route === 'tekstur' ? 'tekstur' : undefined) || null; currentMod = mod;
+    // Phones and tablets: "drop an image here" becomes "tap to choose" (there is nothing to drag on a touch screen).
+    if (matchMedia('(hover:none)').matches) host.querySelectorAll('.dropzone > strong').forEach((el) => { if (/^(Tarik|Drop)\b/.test(el.textContent.trim())) el.textContent = L('Ketuk untuk pilih gambar', 'Tap to choose an image'); });
     if (isAdmin()) Promise.all([db.rpc('admin_stats'), db.from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'baru')])
       .then(([{ data }, { count }]) => { const c = $('menuCount'), t = (data?.waiting || 0) + (count || 0); if (c) { c.hidden = !t; c.textContent = String(t); } });
     return;

@@ -16,22 +16,17 @@ export function renderLanding(view) {
   <main class="landing" id="landing">
     <div class="wrap hero">
       <div>
-        ${ai ? `<a class="ai-announce" href="#redraw" data-route="redraw"><b>${icon('spark', 'i i-sm')}${L('Baru', 'New')}</b><span>${L('Redraw AI: desain pecah &amp; foto kaos jadi file siap cetak', 'Redraw AI: broken designs &amp; shirt photos into print-ready files')}</span>${icon('chev', 'i i-sm')}</a>` : ''}
+        ${cfg.aiTexture.enabled ? `<a class="ai-announce" href="#tekstur" data-route="tekstur"><b>${icon('spark', 'i i-sm')}${L('Baru', 'New')}</b><span>${L('Efek Tekstur: bordir, chenille, bulu, puff 3D', 'Texture Effects: embroidery, chenille, fur, 3D puff')}</span>${icon('chev', 'i i-sm')}</a>`
+          : ai ? `<a class="ai-announce" href="#ai" data-route="ai"><b>${icon('spark', 'i i-sm')}${L('Baru', 'New')}</b><span>${L('Redraw AI: desain pecah jadi tajam', 'Redraw AI: broken designs made sharp')}</span>${icon('chev', 'i i-sm')}</a>` : ''}
         <span class="eyebrow">${L('Untuk usaha sablon &amp; percetakan DTF', 'For DTF print shops')}</span>
-        <h1>${L('Punya usaha DTF? Wajib cek file dulu sebelum cetak.', 'Run a DTF business? Check every file before you print.')}</h1>
-        <p class="lead">${L('File pecah, latar belum bersih, atau tepi berbayang baru ketahuan setelah film tercetak. <b>Cek Gambar</b> memeriksanya dalam hitungan detik, <span class="badge-free">GRATIS</span>', 'Low resolution, a dirty background or haloed edges usually show up only after the film is printed. The <b>Image Checker</b> catches them in seconds, <span class="badge-free">FREE</span>')}</p>
-        <ul class="checks">
-          <li>${L('Resolusi (DPI) cukup untuk ukuran cetak', 'Enough resolution (DPI) for the print size')}</li>
-          <li>${L('Latar transparan, tepi tanpa sisa warna &amp; bintik', 'Transparent background, clean edges, no stray specks')}</li>
-          <li>${L('Perbaiki otomatis, lalu unduh PNG siap cetak 300 DPI', 'Fix automatically, then download a print-ready 300 DPI PNG')}</li>
-        </ul>
+        <h1>${L('Cek file DTF sebelum cetak.', 'Check DTF files before you print.')}</h1>
+        <p class="lead">${L('File pecah, latar kotor, atau tepi berbayang ketahuan dalam hitungan detik. <span class="badge-free">GRATIS</span>', 'Low resolution, dirty backgrounds or haloed edges, caught in seconds. <span class="badge-free">FREE</span>')}</p>
         <div class="cta">
           <button type="button" class="btn btn-primary btn-xl" data-own-file>${icon('upload', 'i i-sm')}${L('Cek file Anda gratis', 'Check your file free')}</button>
           <input type="file" id="heroFile" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
-        <p class="hero-alt small">${L('Pilih gambar desain Anda (PNG, JPG, WebP), langsung diperiksa di browser tanpa diunggah.', 'Pick your design (PNG, JPG, WebP); it is checked right in your browser, not uploaded.')} <button type="button" class="linklike" data-cta>${L('Atau buka editor halftone', 'Or open the halftone editor')}</button></p>
+        <p class="hero-alt small">${L('PNG, JPG, WebP · diperiksa di browser, tanpa daftar.', 'PNG, JPG, WebP · checked in your browser, no account needed.')} <a href="#alat" data-route="alat" class="linklike">${L('Lihat semua alat', 'See all tools')}</a></p>
         <div id="heroPromo">${heroPromo()}</div>
-        <p class="fine small muted">${L('Semua alat bisa dicoba tanpa daftar. Daftar hanya saat mau mengunduh.', 'Try every tool without signing up. Sign up only when you want to download.')}</p>
       </div>
       <div class="compare" id="heroCompare" aria-label="${L('Contoh sebelum dan sesudah raster', 'Before and after raster example')}">
         <img class="before" src="/sample-before.jpg" alt="" draggable="false">
@@ -43,42 +38,24 @@ export function renderLanding(view) {
 
     <div class="wrap trust" aria-label="${L('Keunggulan', 'Highlights')}">
       <div><b>${L(`${liveTools.length} alat`, `${liveTools.length} tools`)}</b><span>${liveTools.map((t) => t.name).join(', ')}</span></div>
-      <div><b>${L('Tanpa langganan', 'No subscription')}</b><span>${L('Bayar per unduhan, kredit tidak hangus', 'Pay per download, credits never expire')}</span></div>
-      <div><b>${L('Di browser', 'In your browser')}</b><span>${L('Knockout, raster, vektor, dan gangsheet tanpa unggah', 'Knockout, raster, vector and gangsheet without uploading')}</span></div>
+      <div><b>${L('Tanpa langganan', 'No subscription')}</b><span>${L('Kredit tidak hangus', 'Credits never expire')}</span></div>
+      <div><b>${L('Di browser', 'In your browser')}</b><span>${L('Tanpa instal aplikasi', 'Nothing to install')}</span></div>
       <div><b>${esc(payShort()[0])}</b><span>${esc(payShort()[1])}</span></div>
     </div>
 
-    ${ai ? redrawPromo() : ''}
 
     <section class="section alt" id="fitur">
       <div class="wrap">
-        <h2>${L(`${liveTools.length} alat, satu alur kerja`, `${liveTools.length} tools, one workflow`)}</h2>
-        <p class="sub">${L('Semua yang dibutuhkan untuk menyiapkan file sebelum masuk RIP.', 'Everything you need to prepare a file before it goes to the RIP.')}</p>
+        <h2>${L('Alat', 'Tools')}</h2>
         <div class="cards${liveTools.length === 5 ? ' c5' : ''}">
           ${liveTools.map(toolCard).join('')}
         </div>
       </div>
     </section>
 
-    <section class="section" id="cara">
-      <div class="wrap">
-        <h2>${L('Cara kerja', 'How it works')}</h2>
-        <p class="sub">${L('Tiga langkah dari desain ke file transparan.', 'Three steps from design to a transparent file.')}</p>
-        <ol class="steps">
-          <li><b>${L('Unggah', 'Upload')}</b><span class="muted">${L('Tarik gambar PNG, JPG, atau WebP ke editor.', 'Drop a PNG, JPG or WebP image into the editor.')}</span></li>
-          <li><b>${L('Atur', 'Adjust')}</b><span class="muted">${L('Pilih raster bulat atau garis, lalu knockout. Geser garis biru untuk membandingkan.', 'Choose a round or line raster, then knock out. Drag the blue line to compare.')}</span></li>
-          <li><b>${L('Unduh', 'Download')}</b><span class="muted">${L('PNG transparan siap dikirim ke RIP atau printer DTF.', 'A transparent PNG, ready for your RIP or DTF printer.')}</span></li>
-        </ol>
-      </div>
-    </section>
-
     <section class="section alt" id="harga">
       <div class="wrap">
         <h2>${L(`Bayar per unduhan, mulai ${fromPrice} per kredit`, `Pay per download, from ${fromPrice} per credit`)}</h2>
-        <p class="sub">${L('Atur dan pratinjau sepuasnya, gratis. Kredit baru terpakai saat Anda mengunduh.', 'Adjust and preview as much as you like, for free. Credits are only used when you download.')}</p>
-        <ul class="use-row" aria-label="${L('Pemakaian kredit', 'Credit usage')}">
-          <li><b>1</b> Cek Gambar</li><li><b>2</b> Raster / Knockout</li><li><b>1</b> Vektor</li><li><b>1</b> Upscale</li><li><b>1</b> ${L('per meter Gangsheet', 'per metre of Gangsheet')}</li>${ai ? `<li><b>${cfg.aiPrices.cost['2K']}</b> ${L('Redraw AI', 'Redraw AI')}</li>` : ''}${cfg.aiTexture.enabled ? `<li><b>${cfg.aiPrices.cost['2K']}</b> ${L('Efek Tekstur AI', 'AI Textures')}</li>` : ''}${cfg.aiCreate.enabled ? `<li><b>${cfg.aiCreate.cost}</b> ${L('Buat Gambar AI', 'AI Image')}</li>` : ''}
-        </ul>
         <div class="prices" id="prices">${pricing()}</div>
         <p class="fine small muted price-foot">${L('Kredit tidak pernah hangus.', 'Credits never expire.')} ${esc(payNote())}</p>
       </div>
@@ -96,53 +73,8 @@ export function renderLanding(view) {
     ${footer()}
   </main>`;
   wireCompare(view.querySelector('#heroCompare'), view.querySelector('#heroSplit'), view.querySelector('#heroKnob'));
-  wireCompare(view.querySelector('#rdCompare'), view.querySelector('#rdSplit'), view.querySelector('#rdKnob'));
 }
 
-// Homepage promo for Redraw AI (shown only while the feature is open to customers).
-function redrawPromo() {
-  const p = cfg.aiPrices;
-  const minPer = Math.min(...state.packages.map((x) => x.harga / x.kredit));
-  const approx = rupiah(Math.ceil((p.cost['2K'] * minPer) / 100) * 100);
-  const uses = [
-    ['expand', L('Gambar pecah &amp; buram', 'Broken &amp; blurry images'), L('Hasil screenshot, kiriman WA, atau file kecil jadi tajam. Warna dan gradasi tetap.', 'Screenshots, WhatsApp images or tiny files made sharp. Colours and gradients stay.')],
-    ['pen', L('Logo &amp; tulisan bergerigi', 'Jagged logos &amp; lettering'), L('Garis dan huruf digambar ulang rapi, ejaan tetap sama.', 'Lines and letters redrawn cleanly, same spelling.')],
-    ['halftone', L('Ubah jadi warna polos', 'Turn into flat colours'), L('Gradasi dirapikan jadi blok warna, mudah dijadikan vektor.', 'Gradients turned into clean colour blocks, easy to vectorise.')],
-    ['shirt', L('Ambil sablon dari foto kaos', 'Pull the print off a shirt photo'), L('Pelanggan cuma punya foto kaosnya? AI ambil desainnya saja, tanpa kain, lipatan, dan orang.', 'Customer only has a photo of the shirt? The AI keeps just the design: no fabric, folds or person.')],
-  ];
-  return `
-    <section class="section redraw" id="redraw" aria-labelledby="redrawTitle">
-      <div class="wrap redraw-grid">
-        <div class="redraw-copy">
-          <span class="redraw-tag">${icon('spark', 'i i-sm')}${L('Baru · Redraw AI', 'New · Redraw AI')}</span>
-          <h2 id="redrawTitle">${L('File dari pelanggan jelek? Biar AI yang gambar ulang.', 'Bad file from a customer? Let AI redraw it.')}</h2>
-          <p class="sub">${L('Tidak perlu lagi menolak order karena file pecah atau minta pelanggan cari file asli. Unggah gambarnya, pilih gayanya, dan unduh PNG transparan siap cetak DTF.', 'Stop turning down orders because the file is broken or chasing customers for the original. Upload the image, pick a style and download a transparent, DTF-ready PNG.')}</p>
-          <ul class="redraw-uses">
-            ${uses.map(([ic, t, d]) => `<li><span class="ic">${icon(ic)}</span><div><b>${t}</b><span>${d}</span></div></li>`).join('')}
-          </ul>
-          <ul class="redraw-perks">
-            <li>${icon('check', 'i i-sm')}${L('Latar langsung transparan', 'Background removed automatically')}</li>
-            <li>${icon('refresh', 'i i-sm')}${L('Revisi sampai 3×', 'Up to 3 revisions')}</li>
-            <li>${icon('shield', 'i i-sm')}${L('AI gagal? Kredit kembali otomatis', 'AI failed? Credits refunded automatically')}</li>
-          </ul>
-          <div class="redraw-cta">
-            <a class="btn btn-primary btn-xl" href="#ai" data-route="ai">${icon('spark', 'i i-sm')}${L('Coba Redraw AI', 'Try Redraw AI')}</a>
-            <div class="redraw-price"><b>${L(`${p.cost['2K']} kredit`, `${p.cost['2K']} credits`)}</b><span>${L(`per gambar 2K · mulai ± ${approx}`, `per 2K image · from about ${approx}`)}</span></div>
-          </div>
-        </div>
-        <figure class="redraw-shot">
-          <div class="compare redraw-compare" id="rdCompare" aria-label="${L('Perbandingan foto kaos dan hasil Redraw AI', 'Shirt photo vs Redraw AI result')}">
-            <img class="after" src="/redraw-sample.webp" width="722" height="722" loading="lazy" alt="${L('Hasil Redraw AI: desain YES dan SUMMER METHOD tanpa kaos dan orang, latar transparan', 'Redraw AI result: the YES / SUMMER METHOD design without the shirt or person, transparent background')}" draggable="false">
-            <img class="before" src="/redraw-before.webp" width="722" height="722" loading="lazy" alt="${L('Foto kaos asli dari pelanggan', 'Original shirt photo from the customer')}" draggable="false">
-            <span class="ba l">${L('Foto kaos', 'Shirt photo')}</span><span class="ba r">${L('Hasil Redraw AI', 'Redraw AI result')}</span>
-            <div class="split" id="rdSplit"><button class="knob" id="rdKnob" role="slider" aria-label="${L('Bandingkan foto kaos dan hasil AI', 'Compare shirt photo and AI result')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52">${icon('lr')}</button></div>
-            <span class="redraw-src"><img src="/redraw-photo-thumb.webp" width="240" height="360" alt="" loading="lazy">${L('Foto asli', 'Original')}</span>
-          </div>
-          <figcaption>${L('Contoh asli: foto kaos dari WhatsApp → gaya "Ambil sablon dari foto". Geser garis untuk membandingkan. Kotak-kotak = bagian transparan.', 'Real example: a WhatsApp shirt photo → "Pull the print off a photo" style. Drag the line to compare. Checkerboard = transparent area.')}</figcaption>
-        </figure>
-      </div>
-    </section>`;
-}
 
 // The FAQ, also shown on the Bantuan page (#support).
 export function faqList() {
