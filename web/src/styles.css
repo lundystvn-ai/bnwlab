@@ -1007,3 +1007,11 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .p-credits s{font-variant-numeric:tabular-nums}
 .p-per{font-variant-numeric:tabular-nums}
 @media (max-width:560px){.price .amt{font-size:24px}.price .amt small{font-size:13px}.price .p-credits b{font-size:18px}}
+
+/* Top-up window: same number style as the price cards */
+.pack-price{font-family:inherit;font-weight:800;font-size:20px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pack-price small{font-size:12px;font-weight:700;margin-right:2px;opacity:.75}
+.pk-credits b{font-family:inherit;font-weight:700;font-variant-numeric:tabular-nums}
+.pk-meta{font-variant-numeric:tabular-nums}
+.pk-meta .save,.price .p-per .save{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--color-success) 16%,transparent);color:var(--color-success);font-size:var(--text-xs)}
+.wallet-now b{font-variant-numeric:tabular-nums}

@@ -5,7 +5,7 @@ import { cfg, IG_DM } from './config.js';
 import { $, esc, rupiah, openModal, closeModal, notice, icon } from './util.js';
 import { leakedCount, leakedMessage } from './pwned.js';
 import { parseTutorials } from './tutorial.js';
-import { L, tr, pkgName, pkgNote } from './i18n.js';
+import { L, tr, pkgName } from './i18n.js';
 
 export const state = {
   user: null,
@@ -357,10 +357,13 @@ export async function topupDialog(reason = '', opts = {}) {
   const mine = await db.from('payments').select('id,package_id,kredit,jumlah,biaya,status,claimed_at,created_at,provider,pay_method,va_bank,va_number,biller_code,expires_at').eq('user_id', state.user.id).order('created_at', { ascending: false }).limit(5);
   const waiting = (mine.data || []).filter((p) => p.status === 'pending' && p.claimed_at);
   const openVa = (mine.data || []).filter((p) => p.status === 'pending' && p.pay_method === 'va' && p.va_number && new Date(p.expires_at) > new Date());
+  // Same saving as on the price cards: against the most expensive credit.
+  const dear = Math.max(...state.packages.map((x) => x.harga / x.kredit));
+  const packSave = (p) => { const pct = Math.round((1 - p.harga / p.kredit / dear) * 100); return pct >= 5 ? pct : 0; };
   openModal(`
     <h3>${L('Isi kredit', 'Top up credits')}</h3>
     ${reason ? `<p class="muted">${esc(reason)}</p>` : ''}
-    <div class="wallet-now"><svg class="coin" aria-hidden="true"><use href="#i-credit-sm"/></svg>${L(`Saldo sekarang <b class="mono">${state.credits}</b> kredit`, `Current balance <b class="mono">${state.credits}</b> credits`)}</div>
+    <div class="wallet-now"><svg class="coin" aria-hidden="true"><use href="#i-credit-sm"/></svg>${L(`Saldo sekarang <b>${state.credits}</b> kredit`, `Current balance <b>${state.credits}</b> credits`)}</div>
     ${waiting.length ? notice(L(`${waiting.length} pembayaran menunggu konfirmasi admin (${waiting.map((p) => rupiah(p.jumlah)).join(', ')}). Kredit masuk otomatis setelah dicek.`, `${waiting.length} payment(s) waiting for admin confirmation (${waiting.map((p) => rupiah(p.jumlah)).join(', ')}). Credits are added once checked.`), 'warn') : ''}
     ${openVa.map((p) => `<div class="va-open"><span class="small">${L(`Transfer belum selesai: <b>${rupiah(p.jumlah + (p.biaya || 0))}</b> ke ${esc(bankName(p.va_bank))} VA`, `Unfinished transfer: <b>${rupiah(p.jumlah + (p.biaya || 0))}</b> to ${esc(bankName(p.va_bank))} VA`)}</span><button class="btn btn-secondary btn-sm" data-va="${esc(p.id)}">${L('Lihat nomor', 'Show number')}</button></div>`).join('')}
     ${welcomeBanner()}
@@ -369,9 +372,9 @@ export async function topupDialog(reason = '', opts = {}) {
         <span class="pk-main">
           <span class="pk-top"><b class="pack-name">${esc(pkgName(p))}</b>${p.populer ? `<span class="badge b-accent">${L('Terlaris', 'Most popular')}</span>` : ''}</span>
           <span class="pk-credits"><svg class="coin" aria-hidden="true"><use href="#i-credit-sm"/></svg>${bn ? `<b>${p.kredit + bn}</b> ${L('kredit', 'credits')} <s>${p.kredit}</s> <i class="pk-bonus">+${bn} bonus</i>` : `<b>${p.kredit}</b> ${L('kredit', 'credits')}`}</span>
-          <span class="pk-meta">${L(`${rupiah(Math.round(p.harga / p.kredit))} per kredit`, `${rupiah(Math.round(p.harga / p.kredit))} per credit`)} · ${esc(pkgNote(p))}</span>
+          <span class="pk-meta">${L(`${rupiah(Math.round(p.harga / p.kredit))}/kredit`, `${rupiah(Math.round(p.harga / p.kredit))}/credit`)}${packSave(p) ? ` <b class="save">${L('hemat', 'save')} ${packSave(p)}%</b>` : ''}</span>
         </span>
-        <b class="pack-price">${rupiah(p.harga)}</b>
+        <b class="pack-price"><small>Rp</small>${rupiah(p.harga).replace(/^Rp\s?/, '')}</b>
       </button>`; }).join('')}</div>
     <p class="muted small">${L('Bayar dengan QRIS dari e-wallet atau m-banking apa pun. Kredit tidak hangus.', 'Pay with QRIS from any Indonesian e-wallet or mobile banking app. Credits never expire.')}</p>
     <div id="tpMsg"></div>`);
