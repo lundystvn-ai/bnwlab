@@ -997,3 +997,13 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
   .price .p-bonus{grid-area:bonus}
   .price .btn{grid-area:btn;margin-top:8px;height:40px}
 }
+
+/* Price numbers: one clean sans face, same-width digits, small "Rp" */
+.price .amt{font-family:inherit;font-variant-numeric:tabular-nums;font-weight:800;font-size:30px;line-height:1.15;letter-spacing:-.02em}
+.price .amt small{font-size:15px;font-weight:700;margin-right:3px;letter-spacing:0;opacity:.75}
+.p-credits{font-family:inherit;align-items:center;gap:6px}
+.p-credits .coin{width:20px;height:20px}
+.p-credits b{font-size:20px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.p-credits s{font-variant-numeric:tabular-nums}
+.p-per{font-variant-numeric:tabular-nums}
+@media (max-width:560px){.price .amt{font-size:24px}.price .amt small{font-size:13px}.price .p-credits b{font-size:18px}}
