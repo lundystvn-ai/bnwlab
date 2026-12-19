@@ -83,6 +83,7 @@ export function mount(host) {
             <div class="row"><span class="lbl">${T('Detail raster', 'Raster detail')}</span><input type="range" id="lpi" min="30" max="60" step="1" value="45" aria-label="${T('Detail raster dalam LPI', 'Raster detail in LPI')}"><span class="val" id="lpiVal" style="width:44px;text-align:right">45 LPI</span></div>
             <p class="hint"><span id="lpiPx">±7 px</span> ${T('pada artwork 300 DPI. 30 = titik besar, 60 = halus.', 'on 300 DPI artwork. 30 = large dots, 60 = fine.')}</p>
             <div class="row"><span class="lbl">${T('Sudut garis', 'Line angle')}</span><select class="sel" id="angle" aria-label="${T('Sudut raster garis', 'Line raster angle')}"><option value="15">15°</option><option value="22.5">22,5°</option><option value="45" selected>45°</option><option value="60">60°</option></select></div>
+            <p class="hint">${T('Arah garis untuk Raster garis. 45° paling umum; 0° atau 90° untuk garis lurus.', 'Line direction for the line raster. 45° is the usual choice; 0° or 90° for straight lines.')}</p>
             <div class="grid2"><button class="btn btn-secondary" id="rRound">${icon('halftone', 'i i-sm')}${T('Raster bulat', 'Round raster')}</button><button class="btn btn-secondary" id="rLine">${icon('menu', 'i i-sm')}${T('Raster garis', 'Line raster')}</button></div>
           </div>
         </details>
@@ -119,6 +120,16 @@ export function mount(host) {
       <span><span class="dot"></span>${T('Diproses di perangkatmu', 'Processed on your device')}</span>
     </footer>
   </div>`;
+  // Explanations open from a "?" next to their label, so the settings panel stays short.
+  host.querySelectorAll('.sec-body > .row + p.hint').forEach((p, i) => {
+    const lbl = p.previousElementSibling.querySelector('.lbl'); if (!lbl) return;
+    p.id ||= 'edHint' + i; p.hidden = true;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'qhelp'; b.textContent = '?';
+    b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', p.id); b.setAttribute('aria-label', T('Penjelasan', 'Explain'));
+    b.onclick = () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); };
+    lbl.append(' ', b);
+  });
 
   // ---------- state ----------
   const S = {

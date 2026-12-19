@@ -23,7 +23,7 @@ export function mount(host) {
       <button role="tab" data-tab="support">Support <span class="count" id="tabSupport" hidden></span></button>
       <button role="tab" data-tab="unduhan">Riwayat unduhan</button>
       <button role="tab" data-tab="qris">QRIS &amp; notifikasi</button>
-      <button role="tab" data-tab="ai">Redraw AI</button>
+      <button role="tab" data-tab="ai">Studio AI</button>
       <button role="tab" data-tab="bot">Bot Bantuan</button>
       <button role="tab" data-tab="tutorial">Tutorial</button>
       <button role="tab" data-tab="koneksi">Akun BigJPG</button>
@@ -709,11 +709,37 @@ export function mount(host) {
     const g = st.provider === 'google';
     const lastErr = st.last_error ? notice(`<b>Error AI terakhir:</b> <span class="xs mono" style="word-break:break-word">${esc(st.last_error)}</span><br><span class="xs">Kalau isinya soal saldo, billing, credits, atau quota: isi ulang saldo di Google AI Studio (Billing) atau OpenRouter (Credits). Kredit pelanggan sudah dikembalikan otomatis.</span>`, 'warn') : '';
     body().innerHTML = `
+      <section class="card stack" style="margin-bottom:16px">
+        <div><h2 style="margin:0;font-size:var(--text-lg)">Fitur Studio AI untuk pelanggan</h2>
+          <p class="small muted" style="margin:2px 0 0">Coba dulu dengan akun admin (tombol Coba), lalu pilih Buka. Semua fitur memakai koneksi AI dan batas harian di bawah.</p></div>
+        <div class="feat-rows">
+          <div class="feat-row">
+            <div class="fr-main"><b>Perbaiki desain (Redraw AI)</b> ${st.enabled ? '<span class="badge b-success">Terbuka</span>' : '<span class="badge">Hanya admin</span>'}<span class="xs muted">Harga: ${st.cost['2K']} kredit (2K) · ${st.cost['4K']} kredit (4K), atur di bawah</span></div>
+            <a class="btn btn-quiet btn-sm" href="#ai" data-route="ai">Coba</a>
+            <div class="seg" role="radiogroup" id="aiOn" ><button role="radio" data-on="0" aria-checked="${!st.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${st.enabled}">Buka</button></div>
+          </div>
+          <div class="feat-row">
+            <div class="fr-main"><b>Efek tekstur</b> ${st.texture?.enabled ? '<span class="badge b-success">Terbuka</span>' : '<span class="badge">Hanya admin</span>'}<span class="xs muted">Bordir, chenille, bulu, puff 3D… Harga sama dengan Perbaiki desain</span></div>
+            <a class="btn btn-quiet btn-sm" href="#tekstur" data-route="tekstur">Coba</a>
+            <div class="seg" role="radiogroup" id="txOn" ><button role="radio" data-on="0" aria-checked="${!st.texture?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.texture?.enabled}">Buka</button></div>
+          </div>
+          <div class="feat-row">
+            <div class="fr-main"><b>Buat dari teks</b> ${st.create?.enabled ? '<span class="badge b-success">Terbuka</span>' : '<span class="badge">Hanya admin</span>'}<span class="xs muted">Gambar baru dari deskripsi (target 4K). 30 hari: ${num(st.stat.created || 0)} gambar</span></div>
+            <a class="btn btn-quiet btn-sm" href="#gambar" data-route="gambar">Coba</a>
+            <div class="seg" role="radiogroup" id="gcOn" ><button role="radio" data-on="0" aria-checked="${!st.create?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.create?.enabled}">Buka</button></div>
+          </div>
+        </div>
+        <div class="fr-price"><form class="row" id="gcForm" style="flex-wrap:wrap;align-items:flex-end;gap:10px">
+          <label class="field" style="margin:0;width:160px"><span class="xs muted">Harga Buat dari teks (kredit/gambar)</span><input id="gcCost" type="number" min="1" max="100" step="1" value="${esc(st.create?.cost ?? 30)}"></label>
+          <button class="btn btn-secondary" type="submit">Simpan harga</button>
+        </form><span class="xs muted" id="gcMargin"></span></div>
+        <div id="txMsg"></div><div id="gcMsg"></div>
+      </section>
       <div class="two">
         <section class="card stack">
-          <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Redraw AI</h2>
-            <p class="small muted" style="margin:2px 0 0">Pelanggan unggah desain pecah/buram, AI menggambar ulang. ${st.cost['2K']} kredit (2K) / ${st.cost['4K']} kredit (4K), revisi ${st.revise['2K']}/${st.revise['4K']} kredit. Kredit kembali otomatis kalau AI gagal.</p></div>
-            <span class="grow"></span>${st.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
+          <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Koneksi AI & harga</h2>
+            <p class="small muted" style="margin:2px 0 0">Satu API key untuk Perbaiki desain, Efek tekstur, dan Buat dari teks.</p></div>
+            </div>
           ${lastErr}
           <form class="stack" id="aiForm">
             <div class="field"><label>Penyedia</label>
@@ -740,10 +766,6 @@ export function mount(host) {
             <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary" type="submit">Simpan</button><button class="btn btn-secondary" type="button" id="aiTest">Tes koneksi</button><a class="btn btn-secondary" href="#ai" data-route="ai">Buka halaman AI</a></div>
           </form>
           <div id="aiMsgA"></div>
-          <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
-            <span class="small">Untuk pelanggan:</span>
-            <div class="seg" role="radiogroup" id="aiOn" style="min-width:260px"><button role="radio" data-on="0" aria-checked="${!st.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${st.enabled}">Buka</button></div>
-          </div>
         </section>
         <section class="card stack">
           <h2 style="margin:0;font-size:var(--text-lg)">Pemakaian 30 hari</h2>
@@ -759,33 +781,7 @@ export function mount(host) {
           <p class="xs muted" style="margin:0">API key hanya disimpan di server dan tidak pernah dikirim ke browser pelanggan. Jangan kirim key lewat chat atau WhatsApp.</p>
         </section>
       </div>
-      <section class="card stack" style="margin-top:16px">
-        <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Efek Tekstur AI</h2>
-          <p class="small muted" style="margin:2px 0 0">Pelanggan mengunggah desain lalu memilih tekstur: bordir, patch bordir, chenille/handuk, bulu fluffy, puff 3D, rajut, atau glitter. Harga dan revisi sama dengan Redraw AI di atas, memakai API key dan batas harian yang sama.</p></div>
-          <span class="grow"></span>${st.texture?.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
-        <div class="row" style="flex-wrap:wrap;gap:10px">
-          <a class="btn btn-secondary" href="#tekstur" data-route="tekstur">Buka halaman Efek Tekstur AI</a>
-          <span class="grow"></span><span class="small">Untuk pelanggan:</span>
-          <div class="seg" role="radiogroup" id="txOn" style="width:260px;flex:none"><button role="radio" data-on="0" aria-checked="${!st.texture?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.texture?.enabled}">Buka</button></div>
-        </div>
-        <div id="txMsg"></div>
-      </section>
-      <section class="card stack" style="margin-top:16px">
-        <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Buat Gambar AI</h2>
-          <p class="small muted" style="margin:2px 0 0">Pelanggan menulis deskripsi, AI membuat gambar baru (target 4K, latar transparan). Memakai API key dan batas harian yang sama dengan Redraw AI. 30 hari terakhir: ${num(st.stat.created || 0)} gambar.</p></div>
-          <span class="grow"></span>${st.create?.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
-        <form class="row" id="gcForm" style="flex-wrap:wrap;align-items:flex-end;gap:10px">
-          <label class="field" style="margin:0;width:160px"><span class="xs muted">Harga per gambar (kredit)</span><input id="gcCost" type="number" min="1" max="100" step="1" value="${esc(st.create?.cost ?? 30)}"></label>
-          <button class="btn btn-secondary" type="submit">Simpan harga</button>
-          <a class="btn btn-secondary" href="#gambar" data-route="gambar">Buka halaman Buat Gambar AI</a>
-        </form>
-        <span class="xs muted" id="gcMargin"></span>
-        <div class="row" style="flex-wrap:wrap;border-top:1px solid var(--color-border);padding-top:12px">
-          <span class="small">Untuk pelanggan:</span>
-          <div class="seg" role="radiogroup" id="gcOn" style="width:260px;flex:none"><button role="radio" data-on="0" aria-checked="${!st.create?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.create?.enabled}">Buka</button></div>
-        </div>
-        <div id="gcMsg"></div>
-      </section>`;
+`;
     // Worst-case margin: the cheapest credit (largest pack, plus the welcome bonus) against the AI cost.
     const margin = () => {
       const packs = (state.packages || []).filter((p) => p.kredit > 0);

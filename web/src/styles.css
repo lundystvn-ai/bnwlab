@@ -1015,3 +1015,33 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .pk-meta{font-variant-numeric:tabular-nums}
 .pk-meta .save,.price .p-per .save{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--color-success) 16%,transparent);color:var(--color-success);font-size:var(--text-xs)}
 .wallet-now b{font-variant-numeric:tabular-nums}
+
+/* Studio AI side panel: optional settings folded, main button stays in view */
+.ai-adv{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0 12px}
+.ai-adv>summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:var(--text-sm);list-style:none;display:flex;align-items:center;gap:6px}
+.ai-adv>summary::-webkit-details-marker{display:none}
+.ai-adv>summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+.ai-adv[open]>summary::before{transform:rotate(45deg)}
+.ai-adv[open]{padding-bottom:12px}
+.ai-adv>.vec-field+.vec-field,.ai-adv>.vec-field+.stack{margin-top:12px}
+.go-bar{position:sticky;bottom:-16px;z-index:3;margin:0 -16px -16px;padding:12px 16px 16px;background:var(--color-surface);border-top:1px solid var(--color-border);box-shadow:0 -8px 16px -12px rgba(0,0,0,.5)}
+@media (max-width:900px){.go-bar{bottom:0;margin-bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
+
+/* "?" that opens a short explanation (Halftone settings) */
+.qhelp{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:2px;padding:0;border:1px solid var(--color-border-input);border-radius:50%;background:none;color:var(--color-text-muted);font:700 10px/1 var(--font-sans);cursor:pointer;vertical-align:1px}
+.qhelp:hover,.qhelp[aria-expanded=true]{color:var(--color-on-accent);background:var(--color-accent);border-color:var(--color-accent)}
+.qhelp:focus-visible{outline:2px solid var(--color-focus);outline-offset:1px}
+
+/* Admin · Studio AI: customer feature switches */
+.feat-rows{display:flex;flex-direction:column;border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden}
+.feat-row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap}
+.feat-row+.feat-row{border-top:1px solid var(--color-border)}
+.fr-main{flex:1 1 220px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.fr-main .xs{flex-basis:100%}
+.feat-row .seg{flex:0 0 220px}
+.feat-row .btn-sm{height:30px;padding:0 10px;font-size:var(--text-xs)}
+.fr-price{display:flex;flex-direction:column;gap:4px}
+@media (max-width:600px){.feat-row .seg{flex:1 1 100%}}
+
+/* Phones/tablets: the page scrolls, not the workspace, so let the sticky button follow the page */
+@media (max-width:900px){.ws:has(.go-bar){overflow:visible}}

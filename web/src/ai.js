@@ -202,15 +202,17 @@ export function mount(host, mode = 'redraw') {
         <p class="hint">${A.size === '2K' ? L('±2048 px: cukup untuk logo dan desain dada (±17 cm di 300 dpi).', '±2048 px: enough for logos and chest prints (±17 cm at 300 dpi).') : L('±4096 px: untuk desain punggung atau A3 (±35 cm di 300 dpi). Kalau AI hanya menghasilkan ukuran lebih kecil, selisih kredit dikembalikan.', '±4096 px: for back prints or A3 (±35 cm at 300 dpi). If the AI returns a smaller image, the difference is refunded.')}</p></div>
       <div class="vec-field"${A.style === 'kaos' ? ' hidden' : ''}><label for="aiBgSel">${L('Latar hasil', 'Result background')}</label>
         <select class="sel vec-sel" id="aiBgSel"><option value="transparent"${A.bg === 'transparent' ? ' selected' : ''}>${L('Buang latar (PNG transparan)', 'Remove background (transparent PNG)')}</option><option value="keep"${A.bg === 'keep' ? ' selected' : ''}>${L('Pertahankan latar asli', 'Keep the original background')}</option></select></div>
-      <div class="vec-field"><label>${L('Penyesuaian', 'Adjustments')} <span class="muted xs">(${L(`opsional, maks. ${MAX_FIXES}`, `optional, up to ${MAX_FIXES}`)})</span></label>
+      <details class="ai-adv" id="aiAdv"${A.adv || A.fixes.length || A.note.trim() || A.mock ? ' open' : ''}><summary>${L('Pengaturan lanjutan', 'More settings')} <span class="muted xs">(${L('opsional', 'optional')})</span></summary>
+      <div class="vec-field"><label>${L('Penyesuaian', 'Adjustments')} <span class="muted xs">(${L(`maks. ${MAX_FIXES}`, `up to ${MAX_FIXES}`)})</span></label>
         ${chips('aiFix', A.fixes, false, A.style === 'kaos' ? ['asli'] : [])}</div>
       <div class="vec-field"><label for="aiNote">${L('Catatan', 'Note')} <span class="muted xs">(${L(`opsional, maks. ${MAX_NOTE} huruf`, `optional, up to ${MAX_NOTE} characters`)})</span></label>
         ${noteBox('aiNote', A.note, L('Contoh: tulisan SUMMER METHOD dibuat lebih tebal', 'Example: make the SUMMER METHOD text bolder'))}
         <p class="hint">${L('Tulis hal tentang desain ini saja. AI tidak bisa memakai gambar lain yang tidak diunggah.', 'Write about this design only. The AI cannot use images you have not uploaded.')}</p></div>
       ${isAdmin() ? `<div class="stack" style="gap:4px"><label class="row xs muted" style="gap:8px"><input type="checkbox" id="aiMock"${A.mock ? ' checked' : ''}> ${L('Uji coba tanpa AI (admin): alur kredit sungguhan, gambar asli dikembalikan.', 'Dry run without AI (admin): real credit flow, the original image comes back.')}</label>
         <label class="row xs muted" style="gap:8px"${A.mock ? '' : ' hidden'}><input type="checkbox" id="aiMockFail"${A.mockFail ? ' checked' : ''}> ${L('Simulasikan AI gagal (cek kredit kembali)', 'Simulate an AI failure (check the refund)')}</label></div>` : ''}
-      <button class="btn ${v ? 'btn-secondary' : 'btn-primary btn-lg'} btn-block" id="aiGo"${!A.src || A.busy ? ' disabled' : ''}>${icon('spark', 'i i-sm')}${T ? (v ? L('Buat tekstur lagi', 'Make texture again') : L('Buat tekstur', 'Make texture')) : v ? L('Gambar ulang lagi', 'Redraw again') : L('Gambar ulang', 'Redraw')} <span class="cost">· ${c} ${L('kredit', 'credits')}</span></button>
-      <p class="hint" style="margin:0">${L('Hasil AI bisa berbeda sedikit dari aslinya, jadi cek dulu sebelum dicetak. Pakai hanya desain yang Anda berhak cetak. Hasil hanya disimpan selama halaman ini terbuka.', 'AI results can differ slightly from the original, so check before printing. Only use designs you have the right to print. Results are kept only while this page is open.')}</p>`;
+      </details>
+      <p class="hint" style="margin:0">${L('Hasil AI bisa sedikit berbeda dari aslinya, jadi cek sebelum dicetak. Pakai hanya desain yang Anda berhak cetak.', 'AI results can differ slightly from the original, so check before printing. Only use designs you have the right to print.')}</p>
+      <div class="${v ? '' : 'go-bar'}"><button class="btn ${v ? 'btn-secondary' : 'btn-primary btn-lg'} btn-block" id="aiGo"${!A.src || A.busy ? ' disabled' : ''}>${icon('spark', 'i i-sm')}${T ? (v ? L('Buat tekstur lagi', 'Make texture again') : L('Buat tekstur', 'Make texture')) : v ? L('Gambar ulang lagi', 'Redraw again') : L('Gambar ulang', 'Redraw')} <span class="cost">· ${c} ${L('kredit', 'credits')}</span></button></div>`;
     bindSide();
   }
 
@@ -226,6 +228,7 @@ export function mount(host, mode = 'redraw') {
     $('aiFix').onclick = pick(A.fixes);
     const noteIn = (id, key, after) => { const el = $(id); if (!el) return; el.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); }; el.oninput = () => { A[key] = el.value.slice(0, MAX_NOTE); $(id + 'N').textContent = `${A[key].length}/${MAX_NOTE}`; after?.(); }; };
     noteIn('aiNote', 'note');
+    $('aiAdv').ontoggle = () => { A.adv = $('aiAdv').open; };
     if ($('aiMock')) $('aiMock').onchange = () => { A.mock = $('aiMock').checked; side(); };
     if ($('aiMockFail')) $('aiMockFail').onchange = () => { A.mockFail = $('aiMockFail').checked; };
     $('aiGo').onclick = () => run(false);
