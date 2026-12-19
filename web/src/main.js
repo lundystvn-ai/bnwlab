@@ -10,7 +10,7 @@ import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
 import { syncTutorialButton } from './tutorial.js';
 import { initHelpBot } from './helpbot.js';
-import { toolOf, tabsFor, tabBar, firstTab } from './tools.js';
+import { toolOf, tabsFor, tabBar, firstTab, toolsMenu } from './tools.js';
 
 
 // After a new deploy, a tab opened earlier still points at renamed chunks. Reload once to pick up the new build.
@@ -123,6 +123,39 @@ function syncHeader() {
   $('userName').textContent = state.profile?.username || '';
 }
 onSession(syncHeader);
+
+// "Semua alat" drop-down on laptops (mouse + wide screen): opens on hover or keyboard focus, so every tool
+// is one click away. Phones and tablets go to the #alat page instead.
+(function toolsDropdown() {
+  const link = document.querySelector('.menu .menu-tools'), dd = $('toolsDd');
+  if (!link || !dd) return;
+  link.setAttribute('aria-controls', 'toolsDd'); link.setAttribute('aria-expanded', 'false');
+  const can = () => matchMedia('(hover:hover) and (min-width:1101px)').matches;
+  let timer = 0, quiet = false;
+  const show = () => {
+    if (!can() || quiet) return;
+    clearTimeout(timer);
+    if (dd.hidden) {
+      dd.innerHTML = toolsMenu(isAdmin());
+      const r = link.getBoundingClientRect();
+      dd.style.left = Math.max(8, Math.min(r.left - 8, innerWidth - 560)) + 'px'; dd.style.top = r.bottom + 6 + 'px';
+      dd.hidden = false; link.setAttribute('aria-expanded', 'true');
+    }
+  };
+  const hide = (now) => { clearTimeout(timer); timer = setTimeout(() => { dd.hidden = true; link.setAttribute('aria-expanded', 'false'); }, now ? 0 : 180); };
+  link.addEventListener('mouseenter', () => { clearTimeout(timer); timer = setTimeout(show, 90); });
+  link.addEventListener('mouseleave', () => hide());
+  link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(); });
+  link.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && !dd.hidden) { e.preventDefault(); dd.querySelector('a')?.focus(); } });
+  dd.addEventListener('mouseenter', () => clearTimeout(timer));
+  dd.addEventListener('mouseleave', () => hide());
+  dd.addEventListener('focusout', (e) => { if (!dd.contains(e.relatedTarget) && e.relatedTarget !== link) hide(true); });
+  link.addEventListener('blur', (e) => { if (!dd.contains(e.relatedTarget)) hide(); });
+  dd.addEventListener('click', (e) => { if (e.target.closest('a')) hide(true); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dd.hidden) { hide(true); quiet = true; link.focus(); quiet = false; } });
+  addEventListener('hashchange', () => hide(true));
+  addEventListener('resize', () => hide(true));
+})();
 onSession(() => { const p = $('prices'); if (p) p.innerHTML = pricing(); const h = $('heroPromo'); if (h) h.innerHTML = heroPromo(); });
 // Re-draw the app (and its admin menu) whenever the signed-in account or its role changes,
 // so the Admin menu never lingers for a non-admin account.

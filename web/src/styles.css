@@ -915,3 +915,49 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .help-faq .faq{max-width:none}
 
 .tools-sec h2{margin-bottom:12px}
+
+/* "Semua alat" drop-down (laptops) */
+.tools-dd{position:fixed;z-index:45;width:540px;max-width:calc(100vw - 16px);padding:10px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);animation:tddIn .14s ease-out}
+@keyframes tddIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tools-dd{animation:none}}
+.tdd-grid{display:flex;flex-direction:column;gap:2px}
+.tdd-item{border-radius:var(--radius-md)}
+.tdd-main{display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--radius-md);color:inherit;text-decoration:none}
+.tdd-main .ic{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:var(--radius-md);background:var(--color-accent-soft);color:var(--color-accent-text)}
+.tdd-main span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.tdd-main b{font-size:var(--text-sm)}
+.tdd-main small{font-size:var(--text-xs);color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdd-main em{font-style:normal;font-size:var(--text-xs);font-weight:600;color:var(--color-accent-text);white-space:nowrap}
+.tdd-main:hover,.tdd-main:focus-visible,.tdd-subs a:hover,.tdd-subs a:focus-visible{background:var(--color-surface-2);outline:none}
+.tdd-subs{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px 56px}
+.tdd-subs a{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--color-border);border-radius:var(--radius-pill);font-size:var(--text-xs);font-weight:600;color:var(--color-text-muted);text-decoration:none}
+.tdd-subs a:hover{color:var(--color-text);border-color:var(--color-accent)}
+.tdd-all{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:6px;padding:9px;border-top:1px solid var(--color-border);font-size:var(--text-sm);font-weight:600;color:var(--color-accent-text);text-decoration:none}
+.tdd-all:hover{text-decoration:underline}
+/* Semua alat page: a bundled tool (Studio AI) as a wide card with its parts as tiles */
+.wide-tool{padding:0;overflow:hidden}
+.wide-head{display:flex;align-items:center;gap:14px;padding:18px 20px;color:inherit;text-decoration:none;border-bottom:1px solid var(--color-border)}
+.wide-head .ic{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:var(--radius-md);background:var(--color-accent-soft);color:var(--color-accent-text)}
+.wide-head h3{margin:0;font-size:var(--text-lg)}
+.wide-head p{margin:2px 0 0;color:var(--color-text-muted);font-size:var(--text-sm)}
+.wide-head .open{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:var(--text-sm);font-weight:600;color:var(--color-accent-text);white-space:nowrap}
+.wide-head:hover .open .i{transform:translateX(3px)}
+.wide-subs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.wide-subs a{position:relative;display:flex;flex-direction:column;gap:3px;padding:16px 20px;color:inherit;text-decoration:none;border-right:1px solid var(--color-border);transition:background .15s}
+.wide-subs a:last-child{border-right:0}
+.wide-subs a:hover{background:var(--color-surface-2)}
+.wide-subs a:focus-visible,.wide-head:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+.wide-subs .ic{color:var(--color-accent-text);margin-bottom:4px}
+.wide-subs b{font-size:var(--text-base)}
+.wide-subs .d{font-size:var(--text-sm);color:var(--color-text-muted)}
+.wide-subs .m{margin-top:6px;font-size:var(--text-xs);font-weight:600;color:var(--color-accent-text)}
+@media (max-width:560px){
+  .wide-head{padding:14px}
+  .wide-head .open{display:none}
+  .wide-subs{grid-template-columns:1fr}
+  .wide-subs a{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:10px;padding:12px 14px;border-right:0;border-bottom:1px solid var(--color-border)}
+  .wide-subs a:last-child{border-bottom:0}
+  .wide-subs .ic{margin:0}
+  .wide-subs .d{flex-basis:100%;order:3;padding-left:26px;font-size:var(--text-xs)}
+  .wide-subs .m{margin:0 0 0 auto}
+}

@@ -37,13 +37,13 @@ export const TOOLS = () => [
 // Tabs inside a bundled tool. live: open to customers (admins see the rest, marked).
 export const TABS = () => ({
   cek: [
-    { route: 'cek', icon: 'check', live: true, name: L('Cek & perbaiki', 'Check & fix') },
-    { route: 'upscale', icon: 'expand', live: true, name: L('Perbesar (Upscale)', 'Enlarge (Upscale)') },
+    { route: 'cek', icon: 'check', live: true, name: L('Cek & perbaiki', 'Check & fix'), desc: L('Cek resolusi, latar, dan tepi', 'Check resolution, background, edges'), meta: L('Cek gratis', 'Free check') },
+    { route: 'upscale', icon: 'expand', live: true, name: L('Perbesar (Upscale)', 'Enlarge (Upscale)'), desc: L('Gambar kecil jadi 2×–16×', 'Small images 2×–16×'), meta: L('1 kredit', '1 credit') },
   ],
   studio: [
-    { route: 'ai', icon: 'spark', live: cfg.aiEnabled, name: L('Perbaiki desain', 'Fix a design') },
-    { route: 'tekstur', icon: 'shirt', live: cfg.aiTexture.enabled, name: L('Efek tekstur', 'Texture effects') },
-    { route: 'gambar', icon: 'pen', live: cfg.aiCreate.enabled, name: L('Buat dari teks', 'Create from text') },
+    { route: 'ai', icon: 'spark', live: cfg.aiEnabled, name: L('Perbaiki desain', 'Fix a design'), desc: L('Desain pecah atau foto kaos jadi tajam', 'Broken designs or shirt photos made sharp'), meta: L(`${cfg.aiPrices.cost['2K']} kredit`, `${cfg.aiPrices.cost['2K']} credits`) },
+    { route: 'tekstur', icon: 'shirt', live: cfg.aiTexture.enabled, name: L('Efek tekstur', 'Texture effects'), desc: L('Bordir, chenille, bulu, puff 3D', 'Embroidery, chenille, fur, 3D puff'), meta: L(`${cfg.aiPrices.cost['2K']} kredit`, `${cfg.aiPrices.cost['2K']} credits`) },
+    { route: 'gambar', icon: 'pen', live: cfg.aiCreate.enabled, name: L('Buat dari teks', 'Create from text'), desc: L('Tulis ide, AI yang menggambar', 'Describe it, the AI draws it'), meta: L(`${cfg.aiCreate.cost} kredit`, `${cfg.aiCreate.cost} credits`) },
   ],
 });
 
@@ -70,4 +70,22 @@ export function toolCard(t) {
 
 export function tabBar(tabs) {
   return `<nav class="tool-tabs" aria-label="${L('Bagian alat', 'Tool sections')}">${tabs.map((x) => `<a href="#${x.route}" data-route="${x.route}"${x.on ? ' aria-current="page"' : ''}>${icon(x.icon, 'i i-sm')}<span>${x.name}</span>${x.live ? '' : `<span class="badge">${L('Admin', 'Admin')}</span>`}</a>`).join('')}</nav>`;
+}
+
+// A bundled tool as a wide card: its tabs as tiles you can open directly (Semua alat page).
+export function wideCard(t, admin) {
+  const subs = (TABS()[t.route] || []).filter((x) => x.live || admin);
+  return `<div class="card wide-tool">
+    <a class="wide-head" href="#${t.route}" data-route="${t.route}"><div class="ic">${icon(t.icon)}</div><div><h3>${t.name}</h3><p>${t.desc}</p></div><span class="open">${L('Buka', 'Open')}${icon('chev', 'i i-sm')}</span></a>
+    <div class="wide-subs">${subs.map((x) => `<a href="#${x.route}" data-route="${x.route}">${x.live ? '' : `<span class="badge feat-badge">${L('Admin', 'Admin')}</span>`}<span class="ic">${icon(x.icon, 'i i-sm')}</span><b>${x.name}</b><span class="d">${x.desc}</span><span class="m">${x.meta}</span></a>`).join('')}</div>
+  </div>`;
+}
+
+// The "Semua alat" drop-down in the top menu (laptops): every tool, with its tabs as shortcuts.
+export function toolsMenu(admin) {
+  const list = TOOLS().filter((t) => t.live || admin);
+  return `<div class="tdd-grid">${list.map((t) => {
+    const subs = t.routes ? (TABS()[t.route] || []).filter((x) => x.live || admin) : [];
+    return `<div class="tdd-item"><a class="tdd-main" href="#${t.route}" data-route="${t.route}"><span class="ic">${icon(t.icon, 'i i-sm')}</span><span><b>${t.name}</b><small>${t.desc}</small></span><em>${t.meta}</em></a>${subs.length > 1 ? `<div class="tdd-subs">${subs.map((x) => `<a href="#${x.route}" data-route="${x.route}">${icon(x.icon, 'i i-sm')}${x.name}</a>`).join('')}</div>` : ''}</div>`;
+  }).join('')}</div><a class="tdd-all" href="#alat" data-route="alat">${L('Lihat semua alat', 'See all tools')}${icon('chev', 'i i-sm')}</a>`;
 }
