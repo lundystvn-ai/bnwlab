@@ -3,7 +3,7 @@ import { state, promoTicket, heroPromo, bonusFor } from './session.js';
 import { L, pkgName, pkgNote } from './i18n.js';
 import { footer } from './legal.js';
 import { cfg } from './config.js';
-import { TOOLS, toolCard } from './tools.js';
+import { TOOLS, toolCard, payShort, payNote } from './tools.js';
 
 export function renderLanding(view) {
   const liveTools = TOOLS().filter((t) => t.live);
@@ -45,7 +45,7 @@ export function renderLanding(view) {
       <div><b>${L(`${liveTools.length} alat`, `${liveTools.length} tools`)}</b><span>${liveTools.map((t) => t.name).join(', ')}</span></div>
       <div><b>${L('Tanpa langganan', 'No subscription')}</b><span>${L('Bayar per unduhan, kredit tidak hangus', 'Pay per download, credits never expire')}</span></div>
       <div><b>${L('Di browser', 'In your browser')}</b><span>${L('Knockout, raster, vektor, dan gangsheet tanpa unggah', 'Knockout, raster, vector and gangsheet without uploading')}</span></div>
-      <div><b>QRIS &amp; VA</b><span>${L('Bayar dari e-wallet atau transfer bank', 'Pay from an e-wallet or by bank transfer')}</span></div>
+      <div><b>${esc(payShort()[0])}</b><span>${esc(payShort()[1])}</span></div>
     </div>
 
     ${ai ? redrawPromo() : ''}
@@ -80,7 +80,7 @@ export function renderLanding(view) {
           <li><b>1</b> Cek Gambar</li><li><b>2</b> Raster / Knockout</li><li><b>1</b> Vektor</li><li><b>1</b> Upscale</li><li><b>1</b> ${L('per meter Gangsheet', 'per metre of Gangsheet')}</li>${ai ? `<li><b>${cfg.aiPrices.cost['2K']}</b> ${L('Redraw AI', 'Redraw AI')}</li>` : ''}${cfg.aiTexture.enabled ? `<li><b>${cfg.aiPrices.cost['2K']}</b> ${L('Efek Tekstur AI', 'AI Textures')}</li>` : ''}${cfg.aiCreate.enabled ? `<li><b>${cfg.aiCreate.cost}</b> ${L('Buat Gambar AI', 'AI Image')}</li>` : ''}
         </ul>
         <div class="prices" id="prices">${pricing()}</div>
-        <p class="fine small muted price-foot">${L('Kredit tidak pernah hangus. Bayar dengan QRIS atau Virtual Account bank.', 'Credits never expire. Pay with QRIS or a bank Virtual Account.')}</p>
+        <p class="fine small muted price-foot">${L('Kredit tidak pernah hangus.', 'Credits never expire.')} ${esc(payNote())}</p>
       </div>
     </section>
 
@@ -88,11 +88,7 @@ export function renderLanding(view) {
       <div class="wrap">
         <h2>${L('Pertanyaan umum', 'FAQ')}</h2>
         <div class="faq">
-          ${faq(L('Apakah gambar saya disimpan?', 'Are my images stored?'), L('Untuk Knockout dan Raster, gambar diproses di browser dan tidak disimpan. Yang tercatat hanya riwayat unduhan (nama file, jenis operasi, ukuran). Fitur Upscale dan Redraw AI mengirim gambar ke layanan pemroses agar bisa dikerjakan.', 'For Knockout and Raster, images are processed in your browser and never stored. We only log your download history (file name, operation, size). Upscale and Redraw AI send the image to a processing service so it can be worked on.'))}
-          ${ai ? faq(L('Apa bedanya Redraw AI dengan Upscale?', 'How is Redraw AI different from Upscale?'), L('Upscale memperbesar gambar yang sudah bagus. Redraw AI menggambar ulang gambar yang pecah, buram, bergerigi, atau masih berupa foto kaos, lalu membuang latarnya. Hasil AI bisa sedikit berbeda dari aslinya, jadi selalu cek sebelum cetak. Kalau AI gagal, kredit kembali otomatis.', 'Upscale enlarges an image that is already good. Redraw AI redraws images that are broken, blurry, jagged or still a shirt photo, then removes the background. AI results can differ slightly from the original, so always check before printing. If the AI fails, your credits come back automatically.')) : ''}
-          ${faq(L('Format apa yang dihasilkan?', 'What format do I get?'), L('PNG dengan latar transparan, siap dipakai di software RIP untuk DTF.', 'A PNG with a transparent background, ready for DTF RIP software.'))}
-          ${faq(L('Apa yang terjadi kalau kredit habis?', 'What happens when I run out of credits?'), L('Isi kredit kapan saja. Pratinjau di layar tetap bisa dipakai; unduhan membutuhkan kredit.', 'Top up any time. On-screen previews keep working; downloads need credits.'))}
-          ${faq(L('Bolehkah memakai desain milik orang lain?', 'Can I use other people\'s designs?'), L('Anda bertanggung jawab atas hak cipta gambar yang diunggah. Pastikan Anda berhak memakainya.', 'You are responsible for the copyright of the images you upload. Make sure you have the right to use them.'))}
+          ${faqList()}
         </div>
       </div>
     </section>
@@ -148,6 +144,16 @@ function redrawPromo() {
     </section>`;
 }
 
+// The FAQ, also shown on the Bantuan page (#support).
+export function faqList() {
+  const ai = !!cfg.aiEnabled;
+  return `${faq(L('Apakah gambar saya disimpan?', 'Are my images stored?'), L('Untuk Knockout dan Raster, gambar diproses di browser dan tidak disimpan. Yang tercatat hanya riwayat unduhan (nama file, jenis operasi, ukuran). Fitur Upscale dan Redraw AI mengirim gambar ke layanan pemroses agar bisa dikerjakan.', 'For Knockout and Raster, images are processed in your browser and never stored. We only log your download history (file name, operation, size). Upscale and Redraw AI send the image to a processing service so it can be worked on.'))}
+          ${ai ? faq(L('Apa bedanya Redraw AI dengan Upscale?', 'How is Redraw AI different from Upscale?'), L('Upscale memperbesar gambar yang sudah bagus. Redraw AI menggambar ulang gambar yang pecah, buram, bergerigi, atau masih berupa foto kaos, lalu membuang latarnya. Hasil AI bisa sedikit berbeda dari aslinya, jadi selalu cek sebelum cetak. Kalau AI gagal, kredit kembali otomatis.', 'Upscale enlarges an image that is already good. Redraw AI redraws images that are broken, blurry, jagged or still a shirt photo, then removes the background. AI results can differ slightly from the original, so always check before printing. If the AI fails, your credits come back automatically.')) : ''}
+          ${faq(L('Format apa yang dihasilkan?', 'What format do I get?'), L('PNG dengan latar transparan, siap dipakai di software RIP untuk DTF.', 'A PNG with a transparent background, ready for DTF RIP software.'))}
+          ${faq(L('Apa yang terjadi kalau kredit habis?', 'What happens when I run out of credits?'), L('Isi kredit kapan saja. Pratinjau di layar tetap bisa dipakai; unduhan membutuhkan kredit.', 'Top up any time. On-screen previews keep working; downloads need credits.'))}
+          ${faq(L('Bolehkah memakai desain milik orang lain?', 'Can I use other people\'s designs?'), L('Anda bertanggung jawab atas hak cipta gambar yang diunggah. Pastikan Anda berhak memakainya.', 'You are responsible for the copyright of the images you upload. Make sure you have the right to use them.'))}
+          ${cfg.aiTexture.enabled ? faq(L('Apakah Efek Tekstur menghasilkan bordir sungguhan?', 'Does Texture Effects make real embroidery?'), L('Tidak. Hasilnya gambar datar (PNG) yang terlihat seperti bordir, chenille, bulu, atau puff saat dicetak DTF. Cocok untuk efek "faux embroidery" tanpa mesin bordir.', 'No. You get a flat image (PNG) that looks like embroidery, chenille, fur or puff when printed with DTF: a faux-embroidery look without an embroidery machine.')) : ''}`;
+}
 const faq = (q, a) => `<details><summary>${esc(q)}${icon('chev')}</summary><p>${esc(a)}</p></details>`;
 
 // Discount per credit compared with the smallest package.

@@ -10,7 +10,7 @@ import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
 import { syncTutorialButton } from './tutorial.js';
 import { initHelpBot } from './helpbot.js';
-import { toolOf } from './tools.js';
+import { toolOf, tabsFor, tabBar, firstTab } from './tools.js';
 
 
 // After a new deploy, a tab opened earlier still points at renamed chunks. Reload once to pick up the new build.
@@ -33,7 +33,7 @@ document.addEventListener('click', (e) => {
 }, true);
 
 const APP_ROUTES = ['alat', 'editor', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'upscale', 'kredit', 'admin', 'support', 'cek'];
-const OPEN_ROUTES = ['alat', 'support', 'cek', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'editor', 'upscale'];   // app pages that guests may open too
+const OPEN_ROUTES = ['alat', 'kredit', 'support', 'cek', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'editor', 'upscale'];   // app pages that guests may open too
 const LANDING_SECTIONS = ['harga', 'faq', 'fitur', 'cara', 'redraw'];
 const LEGAL_ROUTES = ['privasi', 'ketentuan'];
 const BASE_TITLE = document.title;
@@ -59,6 +59,8 @@ async function render() {
   syncTutorialButton(route);
   if (route === 'pengaturan') { history.replaceState(null, '', '#admin/koneksi'); route = 'admin'; }
   if (route === 'riwayat') { history.replaceState(null, '', '#kredit'); route = 'kredit'; }
+  // Bundled tools: "#studio" opens its first open tab.
+  if (route === 'studio') { route = firstTab('studio', isAdmin()); history.replaceState(null, '', '#' + route); }
   track(route);
   closeModal();
   // On a tool page the menu shows "Semua alat › <tool>", so it is clear where you are and how to switch.
@@ -73,7 +75,7 @@ async function render() {
     if (current === route && !OPEN_ROUTES.includes(route)) return;
     unmount?.(); unmount = null;
     current = route;
-    view.innerHTML = appFrame();
+    view.innerHTML = appFrame(tabsFor(route, isAdmin()));
     const host = $('appMain');
     const mod = route === 'editor' ? await import('./editor.js')
       : route === 'upscale' ? await import('./upscale.js')
@@ -107,8 +109,9 @@ function showLanding() {
   if (current !== 'landing') { unmount?.(); unmount = null; current = 'landing'; renderLanding(view); }
 }
 
-function appFrame() {
-  return `<div class="app"><div id="appMain" class="app-main" style="min-height:0;display:grid"></div></div>`;
+function appFrame(tabs) {
+  // A bundled tool (Cek & Perbesar, Studio AI) gets its tabs above the page.
+  return `<div class="app${tabs ? ' has-tabs' : ''}">${tabs ? tabBar(tabs) : ''}<div id="appMain" class="app-main" style="min-height:0;display:grid"></div></div>`;
 }
 
 // ---------- header + global clicks ----------

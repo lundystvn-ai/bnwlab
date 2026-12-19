@@ -880,3 +880,27 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .feat-badge{position:absolute;top:12px;right:12px}
 @media (max-width:1000px){.tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.tools-page .cards{grid-template-columns:1fr}.tools-page .feat p{font-size:var(--text-sm)}}
+
+/* Tabs of a bundled tool (Cek & Perbesar, Studio AI), above the page */
+.app.has-tabs{grid-template-rows:auto minmax(0,1fr)}
+.tool-tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid var(--color-border);background:var(--color-surface);overflow-x:auto;scrollbar-width:none}
+.tool-tabs::-webkit-scrollbar{display:none}
+.tool-tabs a{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-bottom:2px solid transparent;color:var(--color-text-muted);font-size:var(--text-sm);font-weight:600;text-decoration:none;white-space:nowrap}
+.tool-tabs a:hover{color:var(--color-text);background:var(--color-surface-2);border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.tool-tabs a[aria-current=page]{color:var(--color-text);border-bottom-color:var(--color-accent)}
+.tool-tabs a[aria-current=page] .i{color:var(--color-accent-text)}
+.tool-tabs a:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+.tool-tabs .badge{font-size:10px}
+@media (max-width:560px){.tool-tabs{padding:4px 6px 0;gap:0}.tool-tabs a{flex:1 0 auto;justify-content:center;padding:0 10px;gap:5px}.tool-tabs a .i{display:none}}
+
+/* Kredit page: cost per tool */
+.cost-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.cost-list a{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:inherit;text-decoration:none;font-size:var(--text-sm)}
+.cost-list a .i{color:var(--color-accent-text);flex:none}
+.cost-list a b{white-space:nowrap}
+.cost-list a span{margin-left:auto;text-align:right;color:var(--color-text-muted);font-size:var(--text-xs)}
+.cost-list a:hover{border-color:var(--color-accent)}
+.kredit-page .tools-start .btn{flex:none}
+/* Bantuan page: FAQ on top */
+.help-faq{margin-bottom:16px}
+.help-faq .faq{max-width:none}

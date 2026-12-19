@@ -132,7 +132,7 @@ export function mount(host) {
         <button class="btn btn-primary btn-lg btn-block" id="gDl">${icon('download', 'i i-sm')}${L('Unduh PNG', 'Download PNG')} <span class="cost">· ${L('gratis', 'free')}</span></button>
         <label class="row xs muted" style="gap:8px"><input type="checkbox" id="gTrim" checked${v.chroma === 'none' ? ' disabled' : ''}> ${L('Potong ruang kosong di sekeliling desain', 'Trim empty space around the design')}</label>
         <div class="ai-next"><span class="xs muted">${L('Lanjutkan ke:', 'Continue in:')}</span>
-          <button class="btn btn-secondary btn-sm" data-next="ai">Redraw AI</button><button class="btn btn-secondary btn-sm" data-next="vektor">${L('Vektor', 'Vector')}</button><button class="btn btn-secondary btn-sm" data-next="gangsheet">Gangsheet</button><button class="btn btn-secondary btn-sm" data-next="editor">Halftone</button></div>
+          ${cfg.aiTexture.enabled || isAdmin() ? `<button class="btn btn-secondary btn-sm" data-next="tekstur">${icon('shirt', 'i i-sm')}${L('Efek tekstur', 'Texture effects')}</button>` : ''}<button class="btn btn-secondary btn-sm" data-next="ai">${L('Perbaiki desain', 'Fix a design')}</button><button class="btn btn-secondary btn-sm" data-next="vektor">${L('Vektor', 'Vector')}</button><button class="btn btn-secondary btn-sm" data-next="gangsheet">Gangsheet</button><button class="btn btn-secondary btn-sm" data-next="editor">Halftone</button></div>
       </div>
       <h2 class="ai-again">${L('Buat gambar lain', 'Make another image')}</h2>` : '';
     $('gSide').innerHTML = `

@@ -1,7 +1,10 @@
-// Riwayat pembelian kredit: semua top-up milik pengguna (QRIS), dengan statusnya.
+// Kredit (#kredit): credit packs, cost per tool, and (signed in) the balance and purchase history.
+// Guests can open it too; it replaces the separate "Harga" and "Riwayat kredit" menu items.
 import { db } from './supa.js';
 import { $, esc, icon, notice, fmtDate, rupiah, num, toast, confirmBox } from './util.js';
-import { state, topupDialog, refreshCredits, onSession } from './session.js';
+import { state, topupDialog, refreshCredits, onSession, authDialog } from './session.js';
+import { pricing } from './landing.js';
+import { TOOLS, payNote } from './tools.js';
 import { L, pkgName } from './i18n.js';
 
 const STATUS = {
@@ -12,20 +15,39 @@ const STATUS = {
 
 export function mount(host) {
   let alive = true;
-  host.innerHTML = `
-  <div class="page"><div class="page-in" style="max-width:880px">
-    <div class="page-head"><div><h1>${L('Riwayat pembelian kredit', 'Credit purchase history')}</h1><p>${L('Semua pembelian kredit lewat QRIS dan statusnya.', 'All your QRIS credit purchases and their status.')}</p></div>
-      <div class="row"><button class="btn btn-secondary" id="cRefresh">${icon('refresh', 'i i-sm')}${L('Muat ulang', 'Reload')}</button><button class="btn btn-primary" id="cTopup">${icon('plus', 'i i-sm')}${L('Isi kredit', 'Top up')}</button></div></div>
-    <div class="metrics m3" style="margin-bottom:16px">
+  const live = TOOLS().filter((t) => t.live);
+  const draw = () => {
+    const user = !!state.user;
+    host.innerHTML = `
+  <div class="page"><div class="page-in kredit-page" style="max-width:1040px">
+    <div class="page-head"><div><h1>${L('Kredit', 'Credits')}</h1><p>${L('Beli paket kredit, lihat saldo, dan cek status pembelian. Kredit tidak pernah hangus.', 'Buy credit packs, see your balance and check your purchases. Credits never expire.')}</p></div>
+      ${user ? `<div class="row"><button class="btn btn-secondary" id="cRefresh">${icon('refresh', 'i i-sm')}${L('Muat ulang', 'Reload')}</button><button class="btn btn-primary" id="cTopup">${icon('plus', 'i i-sm')}${L('Isi kredit', 'Top up')}</button></div>` : ''}</div>
+    ${user ? `<div class="metrics m3" style="margin-bottom:8px">
       <div class="metric"><div class="label">${L('Saldo sekarang', 'Current balance')}</div><div class="value coin-val"><svg class="coin coin-md" aria-hidden="true"><use href="#i-credit"/></svg><span id="cBal">${num(state.credits)}</span></div></div>
       <div class="metric"><div class="label">${L('Total kredit dibeli', 'Total credits bought')}</div><div class="value" id="cBought">-</div></div>
       <div class="metric"><div class="label">${L('Total dibayar', 'Total paid')}</div><div class="value" id="cPaid">-</div></div>
-    </div>
-    <div id="cList"><div class="empty">${L('Memuat…', 'Loading…')}</div></div>
+    </div>` : `<div class="tools-start" role="note">${icon('user')}<span><b>${L('Akun baru dapat 5 kredit gratis', 'New accounts get 5 free credits')}</b>${L('Masuk untuk melihat saldo dan riwayat pembelian Anda.', 'Sign in to see your balance and purchase history.')}</span><button class="btn btn-primary" id="cLogin">${L('Masuk / Daftar', 'Sign in / Sign up')}</button></div>`}
+    <section class="tools-sec">
+      <h2>${L('Paket kredit', 'Credit packs')}</h2>
+      <p class="sub">${esc(payNote())}</p>
+      <div class="prices" id="kPrices">${pricing()}</div>
+    </section>
+    <section class="tools-sec">
+      <h2>${L('Biaya tiap alat', 'Cost per tool')}</h2>
+      <p class="sub">${L('Atur dan pratinjau gratis. Kredit baru terpakai saat mengunduh hasil atau saat AI bekerja.', 'Adjusting and previewing is free. Credits are only used when you download or when the AI runs.')}</p>
+      <div class="cost-list">${live.map((t) => `<a href="#${t.route}" data-route="${t.route}">${icon(t.icon, 'i i-sm')}<b>${t.name}</b><span>${t.meta}</span></a>`).join('')}</div>
+    </section>
+    ${user ? `<section class="tools-sec"><h2>${L('Riwayat pembelian', 'Purchase history')}</h2><div id="cList" style="margin-top:12px"><div class="empty">${L('Memuat…', 'Loading…')}</div></div></section>` : ''}
   </div></div>`;
+    if (user) {
+      $('cRefresh').onclick = () => { refreshCredits(); load(); };
+      $('cTopup').onclick = () => topupDialog();
+      load();
+    } else $('cLogin').onclick = () => authDialog('masuk', '', () => {});
+  };
 
   async function load() {
-    const box = $('cList'); if (!box) return;
+    const box = $('cList'); if (!box || !state.user) return;
     const { data, error } = await db.from('payments').select('id,package_id,kredit,jumlah,status,claimed_at,paid_at,note,created_at')
       .eq('user_id', state.user.id).order('created_at', { ascending: false }).limit(200);
     if (!alive) return;
@@ -52,9 +74,13 @@ export function mount(host) {
     }));
   }
 
-  $('cRefresh').onclick = () => { refreshCredits(); load(); };
-  $('cTopup').onclick = () => topupDialog();
-  onSession(() => { if (alive && $('cBal')) $('cBal').textContent = num(state.credits); });
-  load();
+  let wasUser = !!state.user;
+  onSession(() => {
+    if (!alive) return;
+    if (!!state.user !== wasUser) { wasUser = !!state.user; draw(); return; }
+    if ($('cBal')) $('cBal').textContent = num(state.credits);
+    const kp = $('kPrices'); if (kp) kp.innerHTML = pricing();
+  });
+  draw();
   return () => { alive = false; };
 }

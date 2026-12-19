@@ -132,5 +132,11 @@ export function initHelpBot() {
   });
   window.addEventListener('hashchange', render);
 }
+// Open the chat from a button elsewhere (the Bantuan page).
+export function openHelpBot() {
+  if (!root) build();
+  open = true; render(); if (!info) loadInfo();
+  setTimeout(() => root.querySelector('.hb-input')?.focus(), 30);
+}
 // Admin opened or closed the bot: refresh the button without a reload.
 export function refreshHelpBot() { render(); }
