@@ -7,7 +7,7 @@ import { esc, icon } from './util.js';
 import { state, onSession, isAdmin, authDialog } from './session.js';
 import { L } from './i18n.js';
 
-const SHOW_ON = ['', 'harga', 'faq', 'fitur', 'cara', 'redraw', 'support', 'kredit', 'privasi', 'ketentuan'];
+const SHOW_ON = ['', 'alat', 'harga', 'faq', 'fitur', 'cara', 'redraw', 'support', 'kredit', 'privasi', 'ketentuan'];
 const SAVE = 'bnw-bot';
 const MAX_Q = 500;
 

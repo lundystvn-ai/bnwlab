@@ -3,8 +3,10 @@ import { state, promoTicket, heroPromo, bonusFor } from './session.js';
 import { L, pkgName, pkgNote } from './i18n.js';
 import { footer } from './legal.js';
 import { cfg } from './config.js';
+import { TOOLS, toolCard } from './tools.js';
 
 export function renderLanding(view) {
+  const liveTools = TOOLS().filter((t) => t.live);
   const perCredit = state.packages.map((x) => x.harga / x.kredit);
   const fromPrice = rupiah(Math.floor(Math.min(...perCredit) / 100) * 100);
   const bestSave = Math.max(0, ...state.packages.map(save));
@@ -40,7 +42,7 @@ export function renderLanding(view) {
     </div>
 
     <div class="wrap trust" aria-label="${L('Keunggulan', 'Highlights')}">
-      <div><b>${ai ? L('6 alat', '6 tools') : L('5 alat', '5 tools')}</b><span>${ai ? L('Cek, halftone, vektor, gangsheet, upscale, Redraw AI', 'Check, halftone, vector, gangsheet, upscale, Redraw AI') : L('Cek, halftone, vektor, gangsheet, upscale', 'Check, halftone, vector, gangsheet, upscale')}</span></div>
+      <div><b>${L(`${liveTools.length} alat`, `${liveTools.length} tools`)}</b><span>${liveTools.map((t) => t.name).join(', ')}</span></div>
       <div><b>${L('Tanpa langganan', 'No subscription')}</b><span>${L('Bayar per unduhan, kredit tidak hangus', 'Pay per download, credits never expire')}</span></div>
       <div><b>${L('Di browser', 'In your browser')}</b><span>${L('Knockout, raster, vektor, dan gangsheet tanpa unggah', 'Knockout, raster, vector and gangsheet without uploading')}</span></div>
       <div><b>QRIS &amp; VA</b><span>${L('Bayar dari e-wallet atau transfer bank', 'Pay from an e-wallet or by bank transfer')}</span></div>
@@ -50,17 +52,10 @@ export function renderLanding(view) {
 
     <section class="section alt" id="fitur">
       <div class="wrap">
-        <h2>${ai ? L('Enam alat, satu alur kerja', 'Six tools, one workflow') : L('Lima alat, satu alur kerja', 'Five tools, one workflow')}</h2>
+        <h2>${L(`${liveTools.length} alat, satu alur kerja`, `${liveTools.length} tools, one workflow`)}</h2>
         <p class="sub">${L('Semua yang dibutuhkan untuk menyiapkan file sebelum masuk RIP.', 'Everything you need to prepare a file before it goes to the RIP.')}</p>
-        <div class="cards${ai ? '' : ' c5'}">
-          <a class="card feat" href="#cek" data-route="cek"><div class="ic">${icon('check')}</div><h3>${L('Cek Gambar', 'Image Checker')}</h3><p>${L('Periksa resolusi, latar, tepi berbayang, dan bintik sebelum cetak, lalu perbaiki otomatis atau dengan pipet.', 'Check resolution, background, haloed edges and specks before printing, then fix them automatically or with the eyedropper.')}</p><div class="meta">${L('Cek gratis · 1 kredit per unduhan', 'Free check · 1 credit per download')}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>
-          <a class="card feat" href="#editor" data-route="editor"><div class="ic">${icon('halftone')}</div><h3>Halftone</h3><p>${L('Raster bulat atau garis 30–60 LPI dan knockout hitam, putih, atau warna pilihan, supaya gradasi tercetak halus di kain.', 'Round or line rasters at 30–60 LPI plus black, white or custom-colour knockout, so gradients print smoothly on fabric.')}</p><div class="meta">${L('Di browser · 2 kredit per unduhan', 'In your browser · 2 credits per download')}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>
-          <a class="card feat" href="#vektor" data-route="vektor"><div class="ic">${icon('pen')}</div><h3>${L('Vektor', 'Vector')}</h3><p>${L('Ubah logo dan desain warna rata jadi SVG berkurva yang tetap tajam di ukuran berapa pun.', 'Turn logos and flat-colour designs into a curve-based SVG that stays sharp at any size.')}</p><div class="meta">${L('Di browser · 1 kredit per unduhan', 'In your browser · 1 credit per download')}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>
-          <a class="card feat" href="#gangsheet" data-route="gangsheet"><div class="ic">${icon('sheet')}</div><h3>Gangsheet</h3><p>${L('Susun banyak desain di satu roll film otomatis, termasuk mengikuti bentuk logo supaya film lebih hemat, lalu ekspor PNG/PDF ukuran asli.', 'Arrange many designs on one roll of film automatically, even following logo shapes to save film, then export PNG/PDF at real size.')}</p><div class="meta">${L('Di browser · 1 kredit per meter film', 'In your browser · 1 credit per metre of film')}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>
-          <a class="card feat" href="#upscale" data-route="upscale"><div class="ic">${icon('expand')}</div><h3>Upscale</h3><p>${L('Perbesar gambar kecil 2×, 4×, 8×, atau 16× dengan AI, lengkap dengan progres dan riwayat.', 'Enlarge small images 2×, 4×, 8× or 16× with AI, with live progress and history.')}</p><div class="meta">${L('Diproses di server · 1 kredit per gambar', 'Processed on our server · 1 credit per image')}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>
-          ${ai ? `<a class="card feat" href="#ai" data-route="ai"><div class="ic">${icon('spark')}</div><h3>${L('Redraw AI', 'Redraw AI')}</h3><p>${L('Desain pecah, buram, atau hasil foto digambar ulang AI jadi bersih dan tajam, latar langsung dibuang. Kredit kembali kalau AI gagal.', 'Broken, blurry or photographed designs redrawn by AI as clean, sharp art, with the background removed. Credits come back if the AI fails.')}</p><div class="meta">${L(`${cfg.aiPrices.cost['2K']} kredit (2K) · ${cfg.aiPrices.cost['4K']} kredit (4K)`, `${cfg.aiPrices.cost['2K']} credits (2K) · ${cfg.aiPrices.cost['4K']} credits (4K)`)}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>` : ''}
-          ${cfg.aiTexture.enabled ? `<a class="card feat" href="#tekstur" data-route="tekstur"><div class="ic">${icon('spark')}</div><h3>${L('Efek Tekstur AI', 'AI Texture Effects')}</h3><p>${L('Ubah desain jadi terlihat bordir, patch, chenille, bulu fluffy, puff 3D, rajut, atau glitter, latar langsung dibuang. Kredit kembali kalau AI gagal.', 'Turn a design into embroidery, a patch, chenille, fluffy fur, 3D puff, knit or glitter, with the background removed. Credits come back if the AI fails.')}</p><div class="meta">${L(`${cfg.aiPrices.cost['2K']} kredit (2K) · ${cfg.aiPrices.cost['4K']} kredit (4K)`, `${cfg.aiPrices.cost['2K']} credits (2K) · ${cfg.aiPrices.cost['4K']} credits (4K)`)}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>` : ''}
-          ${cfg.aiCreate.enabled ? `<a class="card feat" href="#gambar" data-route="gambar"><div class="ic">${icon('spark')}</div><h3>${L('Buat Gambar AI', 'AI Image')}</h3><p>${L('Tulis ide desainnya, AI menggambar dalam resolusi tinggi dengan latar transparan, siap cetak DTF. Kredit kembali kalau AI gagal.', 'Describe the design and the AI draws it in high resolution with a transparent background, ready for DTF. Credits come back if the AI fails.')}</p><div class="meta">${L(`${cfg.aiCreate.cost} kredit per gambar`, `${cfg.aiCreate.cost} credits per image`)}</div><span class="open">${L('Buka alat', 'Open tool')}${icon('chev', 'i i-sm')}</span></a>` : ''}
+        <div class="cards${liveTools.length === 5 ? ' c5' : ''}">
+          ${liveTools.map(toolCard).join('')}
         </div>
       </div>
     </section>

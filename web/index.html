@@ -71,17 +71,9 @@
 <header class="top" id="top">
   <a class="logo" href="#" data-route="" data-la="BNW Lab, beranda|BNW Lab, home" aria-label="BNW Lab, beranda"><img src="/logo-64.png" alt="BNW Lab" width="118" height="28"></a>
   <nav class="menu" aria-label="Utama" data-la="Utama|Main">
-    <a href="#cek" data-route="cek" data-l="Cek Gambar|Image Checker">Cek Gambar</a>
-    <a href="#ai" data-route="ai" hidden data-l="Redraw AI|Redraw AI">Redraw AI</a>
-    <a href="#tekstur" data-route="tekstur" hidden data-l="Efek Tekstur AI|AI Textures">Efek Tekstur AI</a>
-    <a href="#gambar" data-route="gambar" hidden data-l="Buat Gambar AI|AI Image">Buat Gambar AI</a>
-    <a href="#editor" data-route="editor">Halftone</a>
-    <a href="#vektor" data-route="vektor" data-l="Vektor|Vector">Vektor</a>
-    <a href="#gangsheet" data-route="gangsheet">Gangsheet</a>
-    <a href="#upscale" data-route="upscale">Upscale</a>
-    <a href="#kredit" data-route="kredit" class="auth-only" data-l="Riwayat kredit|Credit history">Riwayat kredit</a>
+    <a href="#alat" data-route="alat" class="menu-tools"><svg class="i i-sm" aria-hidden="true"><use href="#i-grid"/></svg><span data-l="Semua alat|All tools">Semua alat</span></a>
+    <a class="menu-crumb" id="menuCrumb" hidden></a>
     <a href="#harga" data-route="harga" data-l="Harga|Pricing">Harga</a>
-    <a href="#faq" data-route="faq">FAQ</a>
     <a href="#support" data-route="support">Support</a>
   </nav>
   <span class="grow"></span>
@@ -90,7 +82,7 @@
   <a href="#admin" data-route="admin" class="admin-link admin-only" title="Admin"><svg class="i i-sm"><use href="#i-shield"/></svg><span class="hide-sm">Admin</span><span class="count" id="menuCount" hidden></span></a>
   <button class="lang-btn" id="langBtn" type="button"></button>
   <button class="ibtn" id="themeBtn" aria-label="Mode terang"><svg class="i" id="themeIcon"><use href="#i-sun"/></svg></button>
-  <span class="auth-only user" id="userBox" hidden><svg class="i i-sm"><use href="#i-user"/></svg><span id="userName"></span></span>
+  <a class="auth-only user" id="userBox" href="#kredit" data-route="kredit" hidden title="Riwayat kredit" data-lt="Riwayat kredit|Credit history"><svg class="i i-sm"><use href="#i-user"/></svg><span id="userName"></span></a>
   <button class="ibtn auth-only" id="logoutBtn" hidden aria-label="Keluar" title="Keluar" data-la="Keluar|Sign out" data-lt="Keluar|Sign out"><svg class="i"><use href="#i-logout"/></svg></button>
   <button class="btn btn-secondary guest-only" id="loginBtn" data-l="Masuk|Sign in">Masuk</button>
   <button class="btn btn-primary guest-only hide-sm" id="signupBtn" data-l="Daftar gratis|Sign up free">Daftar gratis</button>

@@ -258,11 +258,11 @@ td.num,th.num{text-align:right}
 .check-list .notice{margin-bottom:6px}
 
 /* ---------- responsive ---------- */
-@media (max-width:1300px){:root{--header-h:92px}.top{flex-wrap:wrap;align-content:center;row-gap:0;padding-top:4px}.menu{order:10;width:100%;margin:0 0 4px;overflow-x:auto;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}.menu a{white-space:nowrap}}
+@media (max-width:1100px){:root{--header-h:92px}.top{flex-wrap:wrap;align-content:center;row-gap:0;padding-top:4px}.menu{order:10;width:100%;margin:0 0 4px;overflow-x:auto;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}.menu a{white-space:nowrap}}
 @media (max-width:1000px){.hero{grid-template-columns:1fr;gap:28px;padding-top:56px}.cards,.steps{grid-template-columns:1fr}.prices{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
 @media (max-width:760px){
   .hide-sm{display:none!important}
-  .user{display:none!important}
+  .user span{display:none}   /* phone: account icon only, still opens Riwayat kredit */
   .app{height:auto;min-height:calc(100dvh - var(--header-h))}
   .rail{grid-row:2;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--color-border);padding:0 4px;position:sticky;bottom:0;z-index:20}
   .rail .sep,.rail .desk,.tool .tip{display:none}
@@ -347,7 +347,7 @@ td .row{gap:6px;flex-wrap:nowrap}
 .admin-link:hover,.admin-link[aria-current=page]{color:var(--color-text);background:var(--color-surface-3)}
 .admin-link .count{margin-left:2px}
 /* phone header: keep logo + actions on one row, menu scrolls on the row below */
-@media (max-width:1300px){.menu a{flex:none}.top>.grow{flex:1 1 0;min-width:0}}
+@media (max-width:1100px){.menu a{flex:none}.top>.grow{flex:1 1 0;min-width:0}}
 @media (max-width:480px){
   .top{gap:6px;padding:4px 8px 0}
   .logo img{height:22px}
@@ -855,3 +855,28 @@ a.card.feat:hover .open .i{transform:translateX(3px)}
 .bot-api-main{flex:1 1 220px;min-width:0}
 .bot-api-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .bot-api-act{display:flex;gap:4px;margin-left:auto}
+
+/* Top menu: "Semua alat › <tool>", Harga, Support (the tools themselves live on #alat) */
+.menu .menu-tools{gap:6px}
+.menu .menu-tools .i{width:16px;height:16px}
+.menu .menu-crumb{position:relative;margin-left:10px;padding-left:10px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;color:var(--color-text)}
+.menu .menu-crumb::before{content:"›";position:absolute;left:-6px;color:var(--color-text-subtle)}
+.menu .menu-crumb[aria-current=page]{background:none}
+.menu .menu-crumb:hover{background:var(--color-surface-2)}
+a.user{text-decoration:none;border-radius:var(--radius-sm);padding:4px 6px}
+a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--color-surface-2)}
+@media (max-width:1100px){.menu{gap:4px}.menu a{padding:0 12px}}
+/* Semua alat page (#alat) */
+.tools-page{max-width:1100px}
+.tools-start{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:4px 0 8px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-accent-soft);color:inherit;text-decoration:none}
+.tools-start>.i:first-child{width:24px;height:24px;flex:none;color:var(--color-accent-text)}
+.tools-start span{flex:1;display:flex;flex-direction:column;gap:2px;font-size:var(--text-sm);color:var(--color-text-muted)}
+.tools-start b{color:var(--color-text);font-size:var(--text-base)}
+.tools-start:hover{border-color:var(--color-accent)}
+.tools-start:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.tools-sec{margin-top:28px}
+.tools-sec h2{margin:0;font-size:var(--text-lg)}
+.tools-sec .sub{margin:2px 0 14px;color:var(--color-text-muted);font-size:var(--text-sm)}
+.feat-badge{position:absolute;top:12px;right:12px}
+@media (max-width:1000px){.tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.tools-page .cards{grid-template-columns:1fr}.tools-page .feat p{font-size:var(--text-sm)}}

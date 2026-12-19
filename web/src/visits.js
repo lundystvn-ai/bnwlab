@@ -3,7 +3,7 @@ import { db } from './supa.js';
 import { esc, notice, rupiah, num } from './util.js';
 
 const PAGE = {
-  home: 'Beranda', cek: 'Cek Gambar', editor: 'Halftone', vektor: 'Vektor', gangsheet: 'Gangsheet', upscale: 'Upscale', ai: 'Redraw AI', tekstur: 'Efek Tekstur AI', gambar: 'Buat Gambar AI',
+  home: 'Beranda', alat: 'Semua alat', cek: 'Cek Gambar', editor: 'Halftone', vektor: 'Vektor', gangsheet: 'Gangsheet', upscale: 'Upscale', ai: 'Redraw AI', tekstur: 'Efek Tekstur AI', gambar: 'Buat Gambar AI',
   kredit: 'Riwayat kredit', redraw: 'Redraw AI (beranda)',
   support: 'Support', harga: 'Harga (beranda)', faq: 'FAQ (beranda)', fitur: 'Fitur (beranda)', cara: 'Cara kerja (beranda)',
   privasi: 'Kebijakan privasi', ketentuan: 'Ketentuan layanan',

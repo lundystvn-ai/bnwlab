@@ -10,6 +10,7 @@ import { track, trackEvent, excludeThisDevice } from './track.js';
 import { cfg } from './config.js';
 import { syncTutorialButton } from './tutorial.js';
 import { initHelpBot } from './helpbot.js';
+import { toolOf } from './tools.js';
 
 
 // After a new deploy, a tab opened earlier still points at renamed chunks. Reload once to pick up the new build.
@@ -31,8 +32,8 @@ document.addEventListener('click', (e) => {
   const card = t.closest('#fitur a.card.feat'); if (card) trackEvent('card_click', card.dataset.route);
 }, true);
 
-const APP_ROUTES = ['editor', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'upscale', 'kredit', 'admin', 'support', 'cek'];
-const OPEN_ROUTES = ['support', 'cek', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'editor', 'upscale'];   // app pages that guests may open too
+const APP_ROUTES = ['alat', 'editor', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'upscale', 'kredit', 'admin', 'support', 'cek'];
+const OPEN_ROUTES = ['alat', 'support', 'cek', 'vektor', 'gangsheet', 'ai', 'tekstur', 'gambar', 'editor', 'upscale'];   // app pages that guests may open too
 const LANDING_SECTIONS = ['harga', 'faq', 'fitur', 'cara', 'redraw'];
 const LEGAL_ROUTES = ['privasi', 'ketentuan'];
 const BASE_TITLE = document.title;
@@ -60,7 +61,11 @@ async function render() {
   if (route === 'riwayat') { history.replaceState(null, '', '#kredit'); route = 'kredit'; }
   track(route);
   closeModal();
-  document.querySelectorAll('.menu a, .admin-link').forEach((a) => (a.dataset.route === route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  // On a tool page the menu shows "Semua alat › <tool>", so it is clear where you are and how to switch.
+  const tool = toolOf(route);
+  document.querySelectorAll('.menu a, .admin-link, #userBox').forEach((a) => (a.dataset.route && (a.dataset.route === route || (tool && a.dataset.route === 'alat')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const crumb = $('menuCrumb');
+  if (crumb) { crumb.hidden = !tool; if (tool) { crumb.textContent = tool.name; crumb.href = '#' + tool.route; crumb.dataset.route = tool.route; crumb.setAttribute('aria-current', 'page'); } }
 
   if (APP_ROUTES.includes(route)) {
     if (!state.user && !OPEN_ROUTES.includes(route)) { showLanding(); authDialog('masuk', '', () => render()); return; }
@@ -78,6 +83,7 @@ async function render() {
       : route === 'vektor' ? await import('./vector.js')
       : route === 'gangsheet' ? await import('./gangsheet.js')
       : route === 'ai' || route === 'tekstur' ? await import('./ai.js')
+      : route === 'alat' ? await import('./alat.js')
       : route === 'gambar' ? await import('./gen.js')
       : await import('./admin.js');
     unmount = mod.mount(host, route === 'tekstur' ? 'tekstur' : undefined) || null; currentMod = mod;
@@ -112,9 +118,6 @@ function syncHeader() {
   if (isAdmin()) excludeThisDevice();
   $('userBox').hidden = !state.user; $('logoutBtn').hidden = !state.user;
   $('userName').textContent = state.profile?.username || '';
-  const ai = document.querySelector('.menu [data-route="ai"]'); if (ai) ai.hidden = !(cfg.aiEnabled || isAdmin());
-  const gen = document.querySelector('.menu [data-route="gambar"]'); if (gen) gen.hidden = !(cfg.aiCreate.enabled || isAdmin());
-  const tex = document.querySelector('.menu [data-route="tekstur"]'); if (tex) tex.hidden = !(cfg.aiTexture.enabled || isAdmin());
 }
 onSession(syncHeader);
 onSession(() => { const p = $('prices'); if (p) p.innerHTML = pricing(); const h = $('heroPromo'); if (h) h.innerHTML = heroPromo(); });
