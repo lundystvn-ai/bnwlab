@@ -1,4 +1,5 @@
 // Redraw AI: the AI redraws a blurry or broken design as a clean, sharp image for DTF.
+// The same page in mode 'tekstur' is "Efek Tekstur AI": the design re-rendered as embroidery, chenille, fur, puff…
 // Credits are taken when the AI runs (and given back automatically if it fails). The AI draws on flat
 // green or magenta; that background is removed here in the browser, so the download is a transparent PNG.
 import { invoke } from './supa.js';
@@ -15,13 +16,14 @@ const REVISE_MINUTES = 60;
 const INPUT_MAX = 2048;        // longest side sent to the AI
 const MAX_FILE = 25 * 1048576;
 
-// Kept outside the page so the work survives signing in or switching pages.
-const A = {
+// Kept outside the page so the work survives signing in or switching pages (one per mode).
+const newState = (style) => ({
   file: null, name: '', src: null, w: 0, h: 0,
-  style: 'tajam', size: '2K', bg: 'transparent', fixes: [], note: '', strength: 50,
+  style, size: '2K', bg: 'transparent', fixes: [], note: '', strength: 50,
   versions: [], cur: -1, rootId: null, rootAt: 0, chroma: 'green', revFixes: [], revNote: '',
   busy: false, view: 'result', preview: 'check', mock: false, mockFail: false, downloaded: true,
-};
+});
+const STATES = { redraw: newState('tajam'), tekstur: newState('bordir') };
 let pageApi = null;
 
 // Four clearly different jobs, ordered from "change as little as possible" to "pull the design off a photo".
@@ -35,6 +37,23 @@ const STYLES = () => [
     L('Gradasi, bayangan, dan tekstur dihilangkan, jadi blok warna rata (±8 warna). Paling enak dilanjutkan ke Vektor.', 'Gradients, shadows and textures are removed, leaving flat colour blocks (±8 colours). Best followed by Vector.')],
   ['kaos', L('Ambil sablon dari foto', 'Pull the print off a photo'), L('Foto orang pakai kaos, jaket, totebag, atau mockup', 'Photos of people wearing shirts, jackets, tote bags or mockups'), 0,
     L('AI mengambil desain yang tercetak saja: diluruskan, tanpa kain, lipatan, orang, atau latar. Bagian yang tertutup lipatan dilengkapi AI, jadi cek dulu. Hasil terbaik dari foto lurus dari depan dan terang.', 'The AI takes only the printed design: straightened, without fabric, folds, people or background. Parts hidden by folds are filled in by the AI, so check it. Best from a bright, straight-on photo.')],
+];
+// Efek Tekstur AI: [id, name, best for, -1 (no level), what it looks like]. The server holds the matching AI instructions.
+const TEXTURES = () => [
+  ['bordir', L('Bordir', 'Embroidery'), L('Logo, tulisan, badge', 'Logos, lettering, badges'), -1,
+    L('Desain dibuat seperti dibordir: jahitan satin mengkilap mengikuti bentuk, sedikit timbul.', 'The design looks embroidered: glossy satin stitches follow the shapes, slightly raised.')],
+  ['patch', L('Patch bordir', 'Embroidered patch'), L('Badge, emblem, logo komunitas', 'Badges, emblems, club logos'), -1,
+    L('Seperti patch yang dijahit: bordiran di atas kain patch dengan pinggiran obras tebal mengikuti bentuk luar.', 'Like a sewn-on patch: embroidery on a patch with a thick overlocked edge around the outline.')],
+  ['chenille', L('Chenille / handuk', 'Chenille / towel'), L('Huruf varsity, tulisan besar', 'Varsity letters, big lettering'), -1,
+    L('Permukaan berbulu lembut seperti handuk (gaya jaket varsity), dengan garis jahitan tipis di tepi.', 'A soft looped pile like a towel (varsity jacket style), with a thin stitched outline.')],
+  ['bulu', L('Bulu fluffy', 'Fluffy fur'), L('Karakter, maskot, tulisan lucu', 'Characters, mascots, cute lettering'), -1,
+    L('Seperti boneka berbulu: bulu halus pendek di seluruh desain, bentuk tetap jelas.', 'Like a plush toy: short soft fur all over, shapes stay clear.')],
+  ['puff', L('Puff 3D', '3D puff'), L('Tulisan & logo yang mau terlihat timbul', 'Text & logos that should look raised'), -1,
+    L('Tinta terlihat timbul dan membulat seperti sablon puff, dengan bayangan halus di tepi.', 'The ink looks raised and rounded like puff print, with soft shading on the edges.')],
+  ['rajut', L('Rajut', 'Knit'), L('Desain gaya sweater', 'Sweater-style designs'), -1,
+    L('Seperti rajutan wol sweater: setiap warna tersusun dari jahitan rajut berbentuk V.', 'Like a wool sweater: every colour is made of V-shaped knit stitches.')],
+  ['glitter', L('Glitter', 'Glitter'), L('Tulisan & ornamen yang mau berkilau', 'Text & ornaments that should sparkle'), -1,
+    L('Seluruh warna dilapisi glitter halus berkilau, warna aslinya tetap.', 'Every colour gets fine sparkling glitter, keeping its colour.')],
 ];
 const LEVEL = () => [L('Khusus foto', 'Photos only'), L('Perubahan sedikit', 'Small change'), L('Perubahan sedang', 'Medium change'), L('Perubahan banyak', 'Big change')];
 
@@ -84,13 +103,18 @@ async function keyed(v, strength) {
 
 export function onSignIn() { pageApi?.render(); return true; }
 
-export function mount(host) {
+export function mount(host, mode = 'redraw') {
   let alive = true, tick = 0, keyTimer = 0;
+  const T = mode === 'tekstur';
+  const A = STATES[T ? 'tekstur' : 'redraw'];
+  const NAME = T ? L('Efek Tekstur AI', 'AI Texture Effects') : 'Redraw AI';
+  const LIST = T ? TEXTURES : STYLES;
+  const live = T ? cfg.aiTexture.enabled : cfg.aiEnabled;
   PRICE.cost = { ...cfg.aiPrices.cost }; PRICE.revise = { ...cfg.aiPrices.revise };
-  const open = cfg.aiEnabled || isAdmin();
+  const open = live || isAdmin();
   if (!open) {
     host.innerHTML = `<div class="page"><div class="page-in" style="max-width:760px">
-      <div class="page-head"><div><h1>${L('Redraw AI', 'Redraw AI')}</h1></div></div>
+      <div class="page-head"><div><h1>${NAME}</h1></div></div>
       ${notice(L('Fitur ini segera hadir. Sementara itu, coba Cek Gambar dan Upscale untuk memperbaiki gambar yang kurang tajam.', 'This feature is coming soon. Meanwhile, try the Image Checker and Upscale to fix soft images.'), 'warn')}
       <p class="row"><a class="btn btn-secondary" href="#cek" data-route="cek">${L('Buka Cek Gambar', 'Open Image Checker')}</a><a class="btn btn-quiet" href="#upscale" data-route="upscale">Upscale</a></p>
     </div></div>`;
@@ -127,9 +151,10 @@ export function mount(host) {
         </div>
       </section>
       <aside class="ws-side vec-side" aria-label="${L('Pengaturan', 'Settings')}">
-        <div class="ws-head"><h1>${L('Redraw AI', 'Redraw AI')} <span class="badge b-accent">Beta</span></h1>
-          <p>${L('Desain pecah, buram, atau hasil foto digambar ulang oleh AI jadi bersih dan tajam, lalu latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Broken, blurry or photographed designs are redrawn by AI as clean, sharp art, and the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')}</p></div>
-        ${!cfg.aiEnabled ? notice(L('Hanya admin yang melihat halaman ini. Pelanggan belum bisa membukanya sampai fitur dibuka di Admin → Redraw AI.', 'Only admins can see this page. Customers cannot open it until the feature is turned on in Admin → Redraw AI.'), 'warn') : ''}
+        <div class="ws-head"><h1>${NAME} <span class="badge b-accent">Beta</span></h1>
+          <p>${T ? L('Ubah desain jadi terlihat bordir, patch, chenille, bulu fluffy, puff 3D, rajut, atau glitter. Bentuk, warna, dan tulisan tetap; latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Turn a design into embroidery, a patch, chenille, fluffy fur, 3D puff, knit or glitter. Shapes, colours and text stay; the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')
+            : L('Desain pecah, buram, atau hasil foto digambar ulang oleh AI jadi bersih dan tajam, lalu latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Broken, blurry or photographed designs are redrawn by AI as clean, sharp art, and the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')}</p></div>
+        ${!live ? notice(L(`Hanya admin yang melihat halaman ini. Pelanggan belum bisa membukanya sampai fitur dibuka di Admin → Redraw AI.`, 'Only admins can see this page. Customers cannot open it until the feature is turned on in Admin → Redraw AI.'), 'warn') : ''}
         <div class="stack" id="aiSide"></div>
       </aside>
   </div>`;
@@ -165,13 +190,13 @@ export function mount(host) {
     $('aiSide').innerHTML = `
       <div id="aiMsg" aria-live="polite">${A.msg ? notice(A.msg[0], A.msg[1]) : ''}</div>
       ${afterHtml}
-      ${v ? `<h2 class="ai-again">${L('Buat ulang dengan pengaturan lain', 'Redraw with other settings')}</h2>` : ''}
-      <h2 style="margin:0;font-size:var(--text-base)">${L('Mau diapakan gambarnya?', 'What should happen to the image?')}</h2>
-      <div class="ai-styles" role="radiogroup" aria-label="${L('Gaya', 'Style')}">${STYLES().map(([id, name, forWhat, lvl]) => `
+      ${v ? `<h2 class="ai-again">${T ? L('Buat lagi dengan tekstur lain', 'Make it again with another texture') : L('Buat ulang dengan pengaturan lain', 'Redraw with other settings')}</h2>` : ''}
+      <h2 style="margin:0;font-size:var(--text-base)">${T ? L('Pilih tekstur', 'Pick a texture') : L('Mau diapakan gambarnya?', 'What should happen to the image?')}</h2>
+      <div class="ai-styles" role="radiogroup" aria-label="${T ? L('Tekstur', 'Texture') : L('Gaya', 'Style')}">${LIST().map(([id, name, forWhat, lvl]) => `
         <button class="ai-style" role="radio" data-style="${id}" aria-checked="${A.style === id}">
-          <span class="ai-style-top"><b>${esc(name)}</b><span class="ai-lvl" data-l="${lvl}">${lvl ? '<i></i><i></i><i></i>' : ''}${esc(LEVEL()[lvl])}</span></span>
+          <span class="ai-style-top"><b>${esc(name)}</b>${lvl >= 0 ? `<span class="ai-lvl" data-l="${lvl}">${lvl ? '<i></i><i></i><i></i>' : ''}${esc(LEVEL()[lvl])}</span>` : ''}</span>
           <span class="xs muted">${esc(L('Untuk: ', 'For: ') + forWhat)}</span></button>`).join('')}</div>
-      <p class="ai-style-say small">${esc(STYLES().find((x) => x[0] === A.style)?.[4] || '')}${A.style !== 'kaos' ? `<span class="ai-style-tip xs">${esc(L('Fotonya kaos yang dipakai orang, digantung, atau mockup? Pilih "Ambil sablon dari foto" supaya yang diambil hanya desainnya.', 'Is it a photo of a worn or hanging shirt, or a mockup? Choose "Pull the print off a photo" so only the design is kept.'))}</span>` : ''}</p>
+      <p class="ai-style-say small">${esc(LIST().find((x) => x[0] === A.style)?.[4] || '')}${T ? `<span class="ai-style-tip xs">${esc(L('Hasilnya gambar datar yang terlihat bertekstur saat dicetak DTF, bukan bordir atau puff sungguhan. Paling bagus untuk desain yang bentuknya jelas.', 'The result is a flat image that looks textured when printed with DTF, not real embroidery or puff. Works best on designs with clear shapes.'))}</span>` : A.style !== 'kaos' ? `<span class="ai-style-tip xs">${esc(L('Fotonya kaos yang dipakai orang, digantung, atau mockup? Pilih "Ambil sablon dari foto" supaya yang diambil hanya desainnya.', 'Is it a photo of a worn or hanging shirt, or a mockup? Choose "Pull the print off a photo" so only the design is kept.'))}</span>` : ''}</p>
       <div class="vec-field"><label>${L('Resolusi hasil', 'Output size')}</label>
         <div class="seg" role="radiogroup" id="aiSize"><button role="radio" data-size="2K" aria-checked="${A.size === '2K'}">2K · ${PRICE.cost['2K']} ${L('kredit', 'credits')}</button><button role="radio" data-size="4K" aria-checked="${A.size === '4K'}">4K · ${PRICE.cost['4K']} ${L('kredit', 'credits')}</button></div>
         <p class="hint">${A.size === '2K' ? L('±2048 px: cukup untuk logo dan desain dada (±17 cm di 300 dpi).', '±2048 px: enough for logos and chest prints (±17 cm at 300 dpi).') : L('±4096 px: untuk desain punggung atau A3 (±35 cm di 300 dpi). Kalau AI hanya menghasilkan ukuran lebih kecil, selisih kredit dikembalikan.', '±4096 px: for back prints or A3 (±35 cm at 300 dpi). If the AI returns a smaller image, the difference is refunded.')}</p></div>
@@ -184,7 +209,7 @@ export function mount(host) {
         <p class="hint">${L('Tulis hal tentang desain ini saja. AI tidak bisa memakai gambar lain yang tidak diunggah.', 'Write about this design only. The AI cannot use images you have not uploaded.')}</p></div>
       ${isAdmin() ? `<div class="stack" style="gap:4px"><label class="row xs muted" style="gap:8px"><input type="checkbox" id="aiMock"${A.mock ? ' checked' : ''}> ${L('Uji coba tanpa AI (admin): alur kredit sungguhan, gambar asli dikembalikan.', 'Dry run without AI (admin): real credit flow, the original image comes back.')}</label>
         <label class="row xs muted" style="gap:8px"${A.mock ? '' : ' hidden'}><input type="checkbox" id="aiMockFail"${A.mockFail ? ' checked' : ''}> ${L('Simulasikan AI gagal (cek kredit kembali)', 'Simulate an AI failure (check the refund)')}</label></div>` : ''}
-      <button class="btn ${v ? 'btn-secondary' : 'btn-primary btn-lg'} btn-block" id="aiGo"${!A.src || A.busy ? ' disabled' : ''}>${icon('spark', 'i i-sm')}${v ? L('Gambar ulang lagi', 'Redraw again') : L('Gambar ulang', 'Redraw')} <span class="cost">· ${c} ${L('kredit', 'credits')}</span></button>
+      <button class="btn ${v ? 'btn-secondary' : 'btn-primary btn-lg'} btn-block" id="aiGo"${!A.src || A.busy ? ' disabled' : ''}>${icon('spark', 'i i-sm')}${T ? (v ? L('Buat tekstur lagi', 'Make texture again') : L('Buat tekstur', 'Make texture')) : v ? L('Gambar ulang lagi', 'Redraw again') : L('Gambar ulang', 'Redraw')} <span class="cost">· ${c} ${L('kredit', 'credits')}</span></button>
       <p class="hint" style="margin:0">${L('Hasil AI bisa berbeda sedikit dari aslinya, jadi cek dulu sebelum dicetak. Pakai hanya desain yang Anda berhak cetak. Hasil hanya disimpan selama halaman ini terbuka.', 'AI results can differ slightly from the original, so check before printing. Only use designs you have the right to print. Results are kept only while this page is open.')}</p>`;
     bindSide();
   }
@@ -282,7 +307,7 @@ export function mount(host) {
     if (revision && !fixes.length && !note) { say(L('Pilih atau tulis dulu apa yang perlu direvisi.', 'Pick or write what to revise first.'), 'warn'); return; }
     const size = revision ? base.size : A.size;
     const cost = revision ? PRICE.revise[size] : PRICE.cost[size];
-    if (state.credits < cost) { topupDialog(L(`Kredit tidak cukup. ${revision ? 'Revisi' : 'Redraw AI'} ${size} memakai ${cost} kredit.`, `Not enough credits. ${revision ? 'A revision' : 'An AI redraw'} at ${size} uses ${cost} credits.`)); return; }
+    if (state.credits < cost) { topupDialog(L(`Kredit tidak cukup. ${revision ? 'Revisi' : NAME} ${size} memakai ${cost} kredit.`, `Not enough credits. ${revision ? 'A revision' : NAME} at ${size} uses ${cost} credits.`)); return; }
 
     A.busy = true; say(''); side();
     const started = Date.now();
@@ -311,7 +336,7 @@ export function mount(host) {
       });
       setCredits(r.balance);
       const raw = await fromB64(r.mime || 'image/png', r.image);
-      const v = { id, parent: revision ? A.rootId : null, raw, chroma, size, w: r.w, h: r.h, cost: r.cost, strength: A.strength };
+      const v = { id, parent: revision ? A.rootId : null, raw, chroma, size, w: r.w, h: r.h, cost: r.cost, strength: A.strength, style: A.style };
       v.canvas = await keyed(v, A.strength);
       const t = canvasOf(96, Math.max(1, Math.round(96 * v.canvas.height / v.canvas.width))); t.getContext('2d').drawImage(v.canvas, 0, 0, t.width, t.height);
       v.thumb = t.toDataURL('image/png');
@@ -326,12 +351,12 @@ export function mount(host) {
       if (size === '4K' && r.w && Math.max(r.w, r.h) < 3000) say(L(`AI hanya menghasilkan ${r.w}×${r.h} px, jadi dihitung harga 2K dan selisih kreditnya sudah dikembalikan.`, `The AI only returned ${r.w}×${r.h} px, so it was charged at the 2K price and the difference was refunded.`), 'warn');
       db.from('halftone_image_history').insert({
         user_id: state.user.id, username: state.profile?.username || 'Pengguna', wilayah_id: regionId(),
-        file_name: `${A.name}-ai.png`.slice(0, 255), operation: 'ai_redraw', image_width: v.canvas.width, image_height: v.canvas.height, garment_color: 'white',
+        file_name: `${A.name}-${T ? 'tekstur' : 'ai'}.png`.slice(0, 255), operation: 'ai_redraw', image_width: v.canvas.width, image_height: v.canvas.height, garment_color: 'white',
       }).then(() => {}, () => {});
     } catch (e) {
       const m = String(e.message || e);
       refreshCredits();
-      if (/insufficient_credits/.test(m)) topupDialog(L(`Kredit tidak cukup. ${revision ? 'Revisi' : 'Redraw AI'} ${size} memakai ${cost} kredit.`, `Not enough credits. This uses ${cost} credits.`));
+      if (/insufficient_credits/.test(m)) topupDialog(L(`Kredit tidak cukup. ${revision ? 'Revisi' : NAME} ${size} memakai ${cost} kredit.`, `Not enough credits. This uses ${cost} credits.`));
       else say(esc(m), 'error');
     } finally {
       clearInterval(tick); A.busy = false;
@@ -357,7 +382,7 @@ export function mount(host) {
     let blob = await blobOf(c, 'image/png');
     try { const { setPngDpi } = await import('./engine.js'); blob = new Blob([setPngDpi(await blob.arrayBuffer(), 300)], { type: 'image/png' }); } catch { /* keep without DPI */ }
     const v = cur();
-    return new File([blob], `${A.name}-ai${v.parent ? '-revisi' : ''}.png`, { type: 'image/png' });
+    return new File([blob], `${A.name}-${T ? 'tekstur-' + A.versions.find((x) => x.id === (v.parent || v.id))?.style : 'ai'}${v.parent ? '-revisi' : ''}.png`, { type: 'image/png' });
   }
   async function download() {
     const f = await pngFile(); if (!f) return;

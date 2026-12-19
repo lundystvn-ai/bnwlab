@@ -19,6 +19,7 @@ const defaults = {
   ],
   kontakWhatsApp: '',
   aiEnabled: false,
+  aiTexture: { enabled: false },              // "Efek Tekstur AI" (Admin → Redraw AI)
   aiCreate: { enabled: false, cost: 30 },   // "Buat Gambar AI" (Admin → Redraw AI)
   bot: { enabled: false },                  // Bot Bantuan (Admin → Bot Bantuan)
   tutorials: {},   // { tool route: Instagram/YouTube link }, set in Admin → Tutorial

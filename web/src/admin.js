@@ -760,6 +760,17 @@ export function mount(host) {
         </section>
       </div>
       <section class="card stack" style="margin-top:16px">
+        <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Efek Tekstur AI</h2>
+          <p class="small muted" style="margin:2px 0 0">Pelanggan mengunggah desain lalu memilih tekstur: bordir, patch bordir, chenille/handuk, bulu fluffy, puff 3D, rajut, atau glitter. Harga dan revisi sama dengan Redraw AI di atas, memakai API key dan batas harian yang sama.</p></div>
+          <span class="grow"></span>${st.texture?.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          <a class="btn btn-secondary" href="#tekstur" data-route="tekstur">Buka halaman Efek Tekstur AI</a>
+          <span class="grow"></span><span class="small">Untuk pelanggan:</span>
+          <div class="seg" role="radiogroup" id="txOn" style="width:260px;flex:none"><button role="radio" data-on="0" aria-checked="${!st.texture?.enabled}">Sembunyikan</button><button role="radio" data-on="1" aria-checked="${!!st.texture?.enabled}">Buka</button></div>
+        </div>
+        <div id="txMsg"></div>
+      </section>
+      <section class="card stack" style="margin-top:16px">
         <div class="toolbar" style="margin:0"><div><h2 style="margin:0;font-size:var(--text-lg)">Buat Gambar AI</h2>
           <p class="small muted" style="margin:2px 0 0">Pelanggan menulis deskripsi, AI membuat gambar baru (target 4K, latar transparan). Memakai API key dan batas harian yang sama dengan Redraw AI. 30 hari terakhir: ${num(st.stat.created || 0)} gambar.</p></div>
           <span class="grow"></span>${st.create?.enabled ? '<span class="badge b-success">Terbuka untuk pelanggan</span>' : '<span class="badge">Hanya admin</span>'}</div>
@@ -799,6 +810,13 @@ export function mount(host) {
       e.preventDefault();
       try { const r = await invoke('ai-redraw', { action: 'set_create', cost: Number($('gcCost').value) }); cfg.aiCreate.cost = Number($('gcCost').value); toast(r.message); }
       catch (err) { $('gcMsg').innerHTML = notice(esc(err.message), 'error'); }
+    };
+    $('txOn').onclick = async (e) => {
+      const b = e.target.closest('[data-on]'); if (!b || b.getAttribute('aria-checked') === 'true') return;
+      const on = b.dataset.on === '1';
+      if (on && !(await confirmBox({ title: 'Buka Efek Tekstur AI untuk pelanggan?', body: 'Menu "Efek Tekstur AI" akan muncul untuk semua pengunjung. Coba dulu beberapa tekstur dengan akun admin dan pastikan saldo AI cukup.', okLabel: 'Buka' }))) return;
+      try { const r = await invoke('ai-redraw', { action: 'set_texture', enabled: on }); cfg.aiTexture.enabled = on; toast(r.message); aiTab(); }
+      catch (err) { $('txMsg').innerHTML = notice(esc(err.message), 'error'); }
     };
     $('gcOn').onclick = async (e) => {
       const b = e.target.closest('[data-on]'); if (!b || b.getAttribute('aria-checked') === 'true') return;
