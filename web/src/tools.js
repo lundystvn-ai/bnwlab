@@ -18,20 +18,20 @@ const aiMeta = () => L(`${cfg.aiPrices.cost['2K']} kredit (2K) · ${cfg.aiPrices
 // behind tabs (TABS below); the first live one opens when the card is clicked.
 export const TOOLS = () => [
   { route: 'cek', routes: ['cek', 'upscale'], group: 'cetak', icon: 'check', live: true, name: L('Cek & Perbesar', 'Check & Enlarge'),
-    desc: L('Periksa resolusi, latar, tepi berbayang, dan bintik sebelum cetak lalu perbaiki otomatis. Gambar kecil bisa diperbesar 2×–16× dengan AI.', 'Check resolution, background, haloed edges and specks before printing and fix them automatically. Small images can be enlarged 2×–16× with AI.'),
-    meta: L('Cek gratis · 1 kredit per unduhan atau per upscale', 'Free check · 1 credit per download or upscale') },
+    desc: L('Cek file sebelum cetak, perbaiki, dan perbesar.', 'Check files before printing, fix and enlarge.'),
+    meta: L('Cek gratis · 1 kredit', 'Free check · 1 credit') },
   { route: 'editor', group: 'cetak', icon: 'halftone', live: true, name: 'Halftone',
-    desc: L('Raster bulat atau garis 30–60 LPI dan knockout hitam, putih, atau warna pilihan, supaya gradasi tercetak halus di kain.', 'Round or line rasters at 30–60 LPI plus black, white or custom-colour knockout, so gradients print smoothly on fabric.'),
-    meta: L('Di browser · 2 kredit per unduhan', 'In your browser · 2 credits per download') },
+    desc: L('Raster & knockout supaya gradasi halus di kaos.', 'Raster & knockout for smooth gradients on shirts.'),
+    meta: L('2 kredit', '2 credits') },
   { route: 'vektor', group: 'cetak', icon: 'pen', live: true, name: L('Vektor', 'Vector'),
-    desc: L('Ubah logo dan desain warna rata jadi SVG berkurva yang tetap tajam di ukuran berapa pun.', 'Turn logos and flat-colour designs into a curve-based SVG that stays sharp at any size.'),
-    meta: L('Di browser · 1 kredit per unduhan', 'In your browser · 1 credit per download') },
+    desc: L('Logo jadi SVG yang tetap tajam.', 'Logos into sharp SVG.'),
+    meta: L('1 kredit', '1 credit') },
   { route: 'gangsheet', group: 'cetak', icon: 'sheet', live: true, name: 'Gangsheet',
-    desc: L('Susun banyak desain di satu roll film otomatis, termasuk mengikuti bentuk logo supaya film lebih hemat, lalu ekspor PNG/PDF ukuran asli.', 'Arrange many designs on one roll of film automatically, even following logo shapes to save film, then export PNG/PDF at real size.'),
-    meta: L('Di browser · 1 kredit per meter film', 'In your browser · 1 credit per metre of film') },
+    desc: L('Susun banyak desain di satu roll film, hemat.', 'Fit many designs on one roll of film.'),
+    meta: L('1 kredit / meter', '1 credit / metre') },
   { route: 'studio', routes: ['ai', 'tekstur', 'gambar'], group: 'ai', icon: 'spark', live: cfg.aiEnabled || cfg.aiTexture.enabled || cfg.aiCreate.enabled, name: 'Studio AI',
-    desc: L('Satu tempat untuk semua fitur AI: perbaiki desain pecah atau foto kaos, beri efek bordir, chenille, bulu, atau puff 3D, dan buat desain baru dari teks. Latar langsung dibuang, kredit kembali kalau AI gagal.', 'All AI features in one place: fix broken designs or shirt photos, add embroidery, chenille, fur or 3D puff effects, and create new designs from text. Backgrounds are removed, and credits come back if the AI fails.'),
-    meta: L(`Mulai ${Math.min(cfg.aiPrices.cost['2K'], cfg.aiCreate.cost)} kredit per gambar`, `From ${Math.min(cfg.aiPrices.cost['2K'], cfg.aiCreate.cost)} credits per image`) },
+    desc: L('Perbaiki desain, efek bordir & bulu, buat gambar baru.', 'Fix designs, embroidery & fur effects, new images.'),
+    meta: L(`Mulai ${Math.min(cfg.aiPrices.cost['2K'], cfg.aiCreate.cost)} kredit`, `From ${Math.min(cfg.aiPrices.cost['2K'], cfg.aiCreate.cost)} credits`) },
 ];
 
 // Tabs inside a bundled tool. live: open to customers (admins see the rest, marked).

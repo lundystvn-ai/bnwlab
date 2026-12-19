@@ -879,7 +879,16 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 .tools-sec .sub{margin:2px 0 14px;color:var(--color-text-muted);font-size:var(--text-sm)}
 .feat-badge{position:absolute;top:12px;right:12px}
 @media (max-width:1000px){.tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.tools-page .cards{grid-template-columns:1fr}.tools-page .feat p{font-size:var(--text-sm)}}
+@media (max-width:560px){
+  .tools-page .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tools-page a.card.feat{padding:14px}
+  .tools-page .feat .ic{width:34px;height:34px;margin-bottom:8px}
+  .tools-page .feat h3{font-size:var(--text-base);margin-bottom:4px}
+  .tools-page .feat p{font-size:var(--text-xs);line-height:1.45}
+  .tools-page .feat .meta{margin-top:8px;font-weight:600;color:var(--color-accent-text)}
+  .tools-page a.card.feat .open{display:none}
+  .tools-page .feat-badge{top:8px;right:8px}
+}
 
 /* Tabs of a bundled tool (Cek & Perbesar, Studio AI), above the page */
 .app.has-tabs{grid-template-rows:auto minmax(0,1fr)}
@@ -904,3 +913,5 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 /* Bantuan page: FAQ on top */
 .help-faq{margin-bottom:16px}
 .help-faq .faq{max-width:none}
+
+.tools-sec h2{margin-bottom:12px}
