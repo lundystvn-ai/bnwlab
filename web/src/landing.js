@@ -1,6 +1,6 @@
 import { esc, rupiah, icon } from './util.js';
 import { state, promoTicket, heroPromo, bonusFor } from './session.js';
-import { L, pkgName, pkgNote } from './i18n.js';
+import { L, pkgName } from './i18n.js';
 import { footer } from './legal.js';
 import { cfg } from './config.js';
 import { TOOLS, toolCard, payShort, payNote } from './tools.js';
@@ -102,13 +102,12 @@ export function pricing() {
     return `
     <div class="card price${p.populer ? ' pop' : ''}${b ? ' has-bonus' : ''}">
       ${p.populer ? `<span class="p-ribbon">${L('Terlaris', 'Most popular')}</span>` : ''}
-      <div class="p-head"><b class="p-name">${esc(pkgName(p))}</b><span class="p-note">${esc(pkgNote(p))}</span></div>
+      <div class="p-head"><b class="p-name">${esc(pkgName(p))}</b></div>
       <div class="amt">${rupiah(p.harga)}</div>
       <div class="p-credits"><svg class="coin coin-lg" aria-hidden="true"><use href="#i-credit"/></svg>${b ? `<s>${p.kredit}</s><b>${p.kredit + b}</b>` : `<b>${p.kredit}</b>`}<span>${L('kredit', 'credits')}</span></div>
       ${b ? `<div class="p-bonus"><i></i>+${b} ${L('bonus akun baru', 'new-account bonus')}</div>` : ''}
-      <div class="p-per">${L(`${rupiah(Math.round(p.harga / p.kredit))} per kredit`, `${rupiah(Math.round(p.harga / p.kredit))} per credit`)}${save(p) ? ` · <b class="save">${L('hemat', 'save')} ${save(p)}%</b>` : ''}</div>
-      <div class="p-use">${L(`± ${Math.floor((p.kredit + b) / 2)} desain Raster/Knockout`, `± ${Math.floor((p.kredit + b) / 2)} Raster/Knockout designs`)}</div>
-      <button class="btn ${p === pop ? 'btn-primary' : 'btn-secondary'} btn-lg" data-topup>${L('Pilih', 'Choose')} ${esc(pkgName(p))}</button>
+      <div class="p-per">${L(`${rupiah(Math.round(p.harga / p.kredit))}/kredit`, `${rupiah(Math.round(p.harga / p.kredit))}/credit`)}${save(p) ? ` <b class="save">${L('hemat', 'save')} ${save(p)}%</b>` : ''}</div>
+      <button class="btn ${p === pop ? 'btn-primary' : 'btn-secondary'} btn-lg" data-topup>${L('Pilih', 'Choose')}</button>
     </div>`;
   }).join('');
 }

@@ -981,3 +981,19 @@ a.user:hover,a.user[aria-current=page]{color:var(--color-text);background:var(--
 @media (max-width:560px){.menu .menu-crumb{display:none}}   /* the tool tabs already say where you are */
 @media (max-width:760px){body:not(.is-auth) .up-hist{display:none}}   /* guests have no upscale history to show */
 @media (max-width:560px){#fitur .cards.c5>*{grid-column:auto}}
+
+/* Price cards: name, price, credits, per-credit + saving, button. Compact rows on phones. */
+.p-head{min-height:0}
+.price .p-per .save{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--color-success) 16%,transparent);font-size:var(--text-xs)}
+@media (max-width:560px){
+  .prices{grid-template-columns:1fr;gap:10px}
+  .price{display:grid;grid-template-columns:1fr auto;grid-template-areas:"name amt" "cr per" "bonus bonus" "btn btn";align-items:center;gap:4px 12px;padding:16px}
+  .price.pop{transform:none}
+  .price .p-head{grid-area:name}
+  .price .amt{grid-area:amt;text-align:right;font-size:var(--text-xl);line-height:1.2}
+  .price .p-credits{grid-area:cr}
+  .price .p-credits b{font-size:22px}
+  .price .p-per{grid-area:per;text-align:right}
+  .price .p-bonus{grid-area:bonus}
+  .price .btn{grid-area:btn;margin-top:8px;height:40px}
+}
