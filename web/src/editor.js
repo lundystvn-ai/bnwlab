@@ -23,6 +23,26 @@ const opLabel = (op) => {
 let signInHook = null;
 export function onSignIn() { if (!signInHook) return false; signInHook(); return true; }
 
+// Quick recipes: one tap sets shirt preview, raster and knockout. 50 LPI is the floor for clean DTF prints.
+// garment/ko left out = follow the detected background (dark -> black shirt + black knockout, light -> white knockout).
+const RECIPES = () => [
+  { id: 'hitam', name: T('Kaos hitam', 'Black shirt'), for: T('Latar desain gelap', 'Dark design background'), garment: 'black', kind: 'round', lpi: 50, ko: 'black' },
+  { id: 'putih', name: T('Kaos putih', 'White shirt'), for: T('Latar desain terang', 'Light design background'), garment: 'white', kind: 'round', lpi: 50, ko: 'white' },
+  { id: 'halus', name: T('Detail halus', 'Fine detail'), for: T('Foto wajah, gradasi lembut', 'Faces, soft gradients'), kind: 'round', lpi: 60, ko: 'auto' },
+  { id: 'retro', name: T('Retro garis', 'Retro lines'), for: T('Gaya vintage, streetwear', 'Vintage, streetwear'), kind: 'line', lpi: 50, ko: 'auto' },
+];
+// Background tone from the image border: 'clear' (mostly transparent), 'dark', 'light' or 'mixed'.
+function bgTone(d) {
+  const { width: w, height: h, data: p } = d, step = Math.max(1, Math.floor((w + h) / 400));
+  let n = 0, clear = 0, lum = 0, cnt = 0;
+  const at = (x, y) => { const i = (y * w + x) * 4; n++; if (p[i + 3] < 32) { clear++; return; } lum += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; cnt++; };
+  for (let x = 0; x < w; x += step) { at(x, 0); at(x, h - 1); }
+  for (let y = 0; y < h; y += step) { at(0, y); at(w - 1, y); }
+  if (clear > n * 0.6) return 'clear';
+  const m = cnt ? lum / cnt : 128;
+  return m < 70 ? 'dark' : m > 190 ? 'light' : 'mixed';
+}
+
 export function mount(host) {
   host.innerHTML = `
   <div class="editor" id="ed">
@@ -74,20 +94,26 @@ export function mount(host) {
             </div>
           </div>
         </details>
-        <details class="sec" open><summary>${icon('chev', 'i i-sm chev')}${T('Raster halftone', 'Halftone raster')}</summary>
+        <details class="sec" open><summary>${icon('chev', 'i i-sm chev')}${T('Resep cepat', 'Quick recipes')}</summary>
+          <div class="sec-body">
+            <div class="rcp-grid" role="group" aria-label="${T('Resep raster siap pakai', 'Ready-made raster recipes')}">${RECIPES().map((r) => `<button type="button" class="rcp" data-rcp="${r.id}" aria-pressed="false" disabled><span class="rcp-sw rcp-sw-${r.id}" aria-hidden="true"></span><span class="rcp-txt"><b>${r.name}</b><span class="xs muted">${r.for}</span></span><span class="badge b-success rcp-rec" hidden>${T('Disarankan', 'Suggested')}</span></button>`).join('')}</div>
+            <p class="hint" id="rcpHint">${T('Unggah gambar, lalu pilih resep. Raster dan knockout dibuat otomatis.', 'Upload an image, then pick a recipe. The raster and knockout are made for you.')}</p>
+          </div>
+        </details>
+        <details class="sec"><summary>${icon('chev', 'i i-sm chev')}${T('Atur sendiri: raster', 'Manual: raster')}</summary>
           <div class="sec-body">
             <div class="row"><span class="lbl">${T('Pratinjau', 'Preview')}</span><div class="seg" role="radiogroup" aria-label="${T('Pratinjau di kaos hitam atau putih', 'Preview on a black or white shirt')}" id="garment"><button role="radio" aria-checked="false" data-v="black">${T('Hitam', 'Black')}</button><button role="radio" aria-checked="true" data-v="white">${T('Putih', 'White')}</button></div></div>
             <p class="hint">${T('Lihat hasil di kaos hitam atau putih. Ukuran titik dan garis menyesuaikan pilihan ini.', 'See the result on a black or white shirt. Dot and line sizes follow this choice.')}</p>
             <div class="row"><span class="lbl">${T('Titik bulat', 'Round dots')}</span><div class="seg" role="radiogroup" aria-label="${T('Bentuk raster bulat', 'Round raster style')}" id="dots"><button role="radio" aria-checked="true" data-v="keep">${T('Titik tetap', 'Keep dots')}</button><button role="radio" aria-checked="false" data-v="holes">${T('Jadi lubang', 'Dots as holes')}</button></div></div>
             <p class="hint" id="dotsHint"></p>
-            <div class="row"><span class="lbl">${T('Detail raster', 'Raster detail')}</span><input type="range" id="lpi" min="30" max="60" step="1" value="45" aria-label="${T('Detail raster dalam LPI', 'Raster detail in LPI')}"><span class="val" id="lpiVal" style="width:44px;text-align:right">45 LPI</span></div>
+            <div class="row"><span class="lbl">${T('Detail raster', 'Raster detail')}</span><input type="range" id="lpi" min="30" max="60" step="1" value="50" aria-label="${T('Detail raster dalam LPI', 'Raster detail in LPI')}"><span class="val" id="lpiVal" style="width:44px;text-align:right">45 LPI</span></div>
             <p class="hint"><span id="lpiPx">±7 px</span> ${T('pada artwork 300 DPI. 30 = titik besar, 60 = halus.', 'on 300 DPI artwork. 30 = large dots, 60 = fine.')}</p>
             <div class="row"><span class="lbl">${T('Sudut garis', 'Line angle')}</span><select class="sel" id="angle" aria-label="${T('Sudut raster garis', 'Line raster angle')}"><option value="15">15°</option><option value="22.5">22,5°</option><option value="45" selected>45°</option><option value="60">60°</option></select></div>
             <p class="hint">${T('Arah garis untuk Raster garis. 45° paling umum; 0° atau 90° untuk garis lurus.', 'Line direction for the line raster. 45° is the usual choice; 0° or 90° for straight lines.')}</p>
             <div class="grid2"><button class="btn btn-secondary" id="rRound">${icon('halftone', 'i i-sm')}${T('Raster bulat', 'Round raster')}</button><button class="btn btn-secondary" id="rLine">${icon('menu', 'i i-sm')}${T('Raster garis', 'Line raster')}</button></div>
           </div>
         </details>
-        <details class="sec" open><summary>${icon('chev', 'i i-sm chev')}Knockout<span class="badge" id="koBadge" hidden></span></summary>
+        <details class="sec"><summary>${icon('chev', 'i i-sm chev')}${T('Atur sendiri: knockout', 'Manual: knockout')}<span class="badge" id="koBadge" hidden></span></summary>
           <div class="sec-body">
             <div class="seg" role="radiogroup" aria-label="Knockout" id="ko"><button role="radio" aria-checked="true" data-v="none">${T('Tidak ada', 'None')}</button><button role="radio" aria-checked="false" data-v="black">${T('Hitam', 'Black')}</button><button role="radio" aria-checked="false" data-v="white">${T('Putih', 'White')}</button><button role="radio" aria-checked="false" data-v="color">${T('Warna', 'Colour')}</button></div>
             <p class="hint" id="koHint">${T('Knockout diterapkan pada hasil raster (atau gambar asli bila belum di-raster).', 'Knockout is applied to the raster result (or to the original if there is no raster yet).')}</p>
@@ -136,7 +162,7 @@ export function mount(host) {
     name: 'image', fileName: 'image', k: null, w: null, B: null, s: 'original', m: 'none', ko: 'none',
     base: null, jpeg: false, dpi: 300,
     L: E.createColorKnockoutState(), undo: null, garment: 'white', bg: 'checker', dots: store.get('raster_dots', 'keep') === 'holes' ? 'holes' : 'keep',
-    z: 1, fit: 1, px: 0, py: 0, split: 50, compare: true, busy: false, job: null, blobUrl: '', blobFor: null,
+    recipe: null, tone: '', z: 1, fit: 1, px: 0, py: 0, split: 50, compare: true, busy: false, job: null, blobUrl: '', blobFor: null,
   };
   const els = {
     cv: $('cv'), vp: $('vp'), ab: $('ab'), cOrig: $('cOrig'), cRes: $('cRes'), drop: $('drop'), file: $('file'), float: $('float'),
@@ -250,6 +276,7 @@ export function mount(host) {
     [els.rRound, els.rLine, els.lpi, els.angle].forEach((x) => (x.disabled = !has || busy));
     $('garment').querySelectorAll('button').forEach((b) => (b.disabled = !has || busy));
     $('dots').querySelectorAll('button').forEach((b) => (b.disabled = busy));
+    host.querySelectorAll('[data-rcp]').forEach((b) => (b.disabled = !has || busy));
     $('ko').querySelectorAll('button').forEach((b) => (b.disabled = !has || busy));
     els.undo.disabled = !has || busy || !S.undo;
     els.reset.disabled = !has || busy;
@@ -346,6 +373,7 @@ export function mount(host) {
         k: data, base: data, jpeg: /jpe?g/i.test(f.type), w: data, B: data, s: 'original', m: 'none', ko: 'none', undo: null, L: E.createColorKnockoutState(), z: 1, px: 0, py: 0, split: 50,
       });
       els.angle.value = '45';
+      S.tone = bgTone(data); S.recipe = null; markRecipes();
       trackEvent('file_loaded', 'editor');
       $('fileInfo').textContent = r.fileInfo;
       setBusy(false); show(); layout(); prepareBlob();
@@ -365,7 +393,7 @@ export function mount(host) {
 
   // ---------- raster ----------
   async function runRaster(kind) {
-    if (!S.k) { say(T('Upload gambar terlebih dahulu sebelum membuat raster.', 'Upload an image before making a raster.'), 'warn'); return; }
+    if (!S.k) { say(T('Upload gambar terlebih dahulu sebelum membuat raster.', 'Upload an image before making a raster.'), 'warn'); return false; }
     capture();
     const lpi = E.clampLpi(els.lpi.value), angle = E.normalizeLineAngle(els.angle.value);
     const label = kind === 'round' ? T('Raster bulat', 'Round raster') : T(`Raster garis ${String(angle).replace('.', ',')}°`, `Line raster ${angle}°`);
@@ -376,13 +404,46 @@ export function mount(host) {
       Object.assign(S, { B: out, w: out, s: kind === 'round' ? 'raster_round' : 'raster_line', m: kind === 'round' ? 'raster_round' : 'raster_line', ko: 'none' });
       setBusy(false); show(); prepareBlob();
       say(T(`${label} selesai: ${lpi} LPI (sekitar ${S.job.cell} px). Pilih Knockout Hitam/Putih bila ingin membuang warna dari hasil raster.`, `${label} done: ${lpi} LPI (about ${S.job.cell} px). Choose Knockout Black/White to remove a colour from the raster.`));
+      return true;
     } catch (e) {
       setBusy(false);
       if (e?.message !== 'cancelled') say(`${T('Raster gagal', 'Raster failed')}: ${e?.message || e}`, 'error');
+      return false;
     }
   }
-  els.rRound.onclick = () => runRaster('round');
-  els.rLine.onclick = () => runRaster('line');
+  els.rRound.onclick = () => { S.recipe = null; markRecipes(); runRaster('round'); };
+  els.rLine.onclick = () => { S.recipe = null; markRecipes(); runRaster('line'); };
+
+  // ---------- quick recipes ----------
+  function markRecipes() {
+    const rec = !S.k ? '' : S.tone === 'dark' ? 'hitam' : S.tone === 'light' ? 'putih' : '';
+    host.querySelectorAll('[data-rcp]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.rcp === S.recipe));
+      b.querySelector('.rcp-rec').hidden = b.dataset.rcp !== rec;
+    });
+    $('rcpHint').textContent = !S.k ? T('Unggah gambar, lalu pilih resep. Raster dan knockout dibuat otomatis.', 'Upload an image, then pick a recipe. The raster and knockout are made for you.')
+      : S.tone === 'dark' ? T('Latar gelap terdeteksi: coba Kaos hitam.', 'Dark background detected: try Black shirt.')
+      : S.tone === 'light' ? T('Latar terang terdeteksi: coba Kaos putih.', 'Light background detected: try White shirt.')
+      : S.tone === 'clear' ? T('Latar sudah transparan. Pilih resep sesuai warna kaos.', 'The background is already transparent. Pick a recipe for the shirt colour.')
+      : T('Pilih resep sesuai warna kaos.', 'Pick a recipe for the shirt colour.');
+  }
+  async function applyRecipe(id) {
+    const r = RECIPES().find((x) => x.id === id); if (!r || !S.k || S.busy) return;
+    const garment = r.garment || (S.tone === 'dark' ? 'black' : S.garment);
+    S.garment = garment; radio($('garment'), garment); setBg(garment === 'black' ? 'black' : 'white');
+    S.dots = 'keep'; store.set('raster_dots', 'keep'); dotsHint();
+    els.lpi.value = String(r.lpi); els.angle.value = '45'; lpiLabel();
+    S.recipe = id; markRecipes();
+    if (!(await runRaster(r.kind))) return;
+    const ko = r.ko === 'auto' ? (S.tone === 'dark' ? 'black' : S.tone === 'light' ? 'white' : 'none') : r.ko;
+    if (ko !== 'none') applyKo(ko, true);
+    trackEvent('recipe_' + id, 'editor');
+    const koTxt = ko === 'black' ? T(' + knockout hitam', ' + black knockout') : ko === 'white' ? T(' + knockout putih', ' + white knockout') : '';
+    say(T(`Resep ${r.name}: raster ${r.kind === 'round' ? 'bulat' : 'garis'} ${r.lpi} LPI${koTxt}. Kalau kurang pas, ubah di "Atur sendiri".`,
+      `${r.name} recipe: ${r.kind === 'round' ? 'round' : 'line'} raster ${r.lpi} LPI${koTxt}. Fine-tune under "Manual" if needed.`));
+  }
+  host.querySelectorAll('[data-rcp]').forEach((b) => (b.onclick = () => applyRecipe(b.dataset.rcp)));
+  markRecipes();
   els.lpi.oninput = lpiLabel;
   const dotsHint = () => {
     radio($('dots'), S.dots);
@@ -406,18 +467,22 @@ export function mount(host) {
   $('ko').addEventListener('click', (e) => {
     const b = e.target.closest('[role=radio]'); if (!b || b.disabled || !S.k) return;
     const v = b.dataset.v;
+    S.recipe = null; markRecipes();
     S.L.sampling = null;
     if (v === 'color') { S.ko = 'color'; controls(); say(T('Pilih warna dan mode, lalu tekan Terapkan knockout warna.', 'Choose a colour and mode, then press Apply colour knockout.')); return; }
-    capture();
+    applyKo(v);
+  });
+  function applyKo(v, quiet = false) {
+    if (!quiet) capture();
     S.ko = v;
     S.s = v === 'none' ? (S.m !== 'none' ? S.m : 'original') : (S.m !== 'none' ? `${S.m}_knockout_${v}` : `knockout_${v}`);
     S.B = v === 'none' ? S.w : E.knockoutBW(S.w, v);
     show(); prepareBlob();
     const on = S.m !== 'none' ? T(' pada hasil raster', ' to the raster') : '';
-    say(v === 'black' ? T(`Knockout hitam diterapkan${on}: piksel hitam/netral dibuat transparan; warna lain tetap.`, `Black knockout applied${on}: black/neutral pixels are now transparent; other colours stay.`)
+    if (!quiet) say(v === 'black' ? T(`Knockout hitam diterapkan${on}: piksel hitam/netral dibuat transparan; warna lain tetap.`, `Black knockout applied${on}: black/neutral pixels are now transparent; other colours stay.`)
       : v === 'white' ? T(`Knockout putih diterapkan${on}: piksel putih/netral dibuat transparan; warna lain tetap.`, `White knockout applied${on}: white/neutral pixels are now transparent; other colours stay.`)
       : T(`Knockout dimatikan: ${S.m !== 'none' ? 'hasil raster dikembalikan tanpa knockout' : 'warna dan transparansi asli dikembalikan'}.`, `Knockout off: ${S.m !== 'none' ? 'raster restored without knockout' : 'original colours and transparency restored'}.`));
-  });
+  }
   const setColor = (hex, clearSeed = true) => { const c = E.parseHexColor(hex); if (!c) return false; S.L.color = c.hex; if (clearSeed) S.L.seed = null; controls(); return true; };
   $('kcPick').oninput = () => setColor($('kcPick').value);
   $('kcHex').onchange = () => { if (!setColor($('kcHex').value)) { $('kcHex').value = S.L.color.toUpperCase(); say(T('Kode warna harus format HEX, misalnya #FF0000.', 'The colour code must be HEX, for example #FF0000.'), 'warn'); } };
@@ -462,9 +527,10 @@ export function mount(host) {
     S.job?.cancel();
     if (S.blobUrl) URL.revokeObjectURL(S.blobUrl);
     Object.assign(S, { name: 'image', fileName: 'image', k: null, base: null, ck: null, w: null, B: null, s: 'original', m: 'none', ko: 'none', undo: null, L: E.createColorKnockoutState(), blobUrl: '', z: 1, px: 0, py: 0 });
-    els.lpi.value = '45'; els.angle.value = '45'; lpiLabel();
+    els.lpi.value = '50'; els.angle.value = '45'; lpiLabel();
     S.garment = 'white'; radio($('garment'), 'white'); setBg('checker');
     $('fileInfo').textContent = T('Belum ada gambar', 'No image yet');
+    S.tone = ''; S.recipe = null; markRecipes();
     show(); say('');
   };
 
