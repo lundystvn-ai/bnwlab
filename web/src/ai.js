@@ -54,6 +54,8 @@ const TEXTURES = () => [
     L('Seperti rajutan wol sweater: setiap warna tersusun dari jahitan rajut berbentuk V.', 'Like a wool sweater: every colour is made of V-shaped knit stitches.')],
   ['glitter', L('Glitter', 'Glitter'), L('Tulisan & ornamen yang mau berkilau', 'Text & ornaments that should sparkle'), -1,
     L('Seluruh warna dilapisi glitter halus berkilau, warna aslinya tetap.', 'Every colour gets fine sparkling glitter, keeping its colour.')],
+  ['vintage', L('Vintage retak', 'Vintage cracked'), L('Kaos band, desain retro', 'Band tees, retro designs'), -1,
+    L('Seperti sablon kaos lama: warna sedikit pudar dengan retakan halus yang tembus (transparan).', 'Like an old printed tee: slightly faded colours with fine see-through cracks.')],
 ];
 const LEVEL = () => [L('Khusus foto', 'Photos only'), L('Perubahan sedikit', 'Small change'), L('Perubahan sedang', 'Medium change'), L('Perubahan banyak', 'Big change')];
 
@@ -152,7 +154,7 @@ export function mount(host, mode = 'redraw') {
       </section>
       <aside class="ws-side vec-side" aria-label="${L('Pengaturan', 'Settings')}">
         <div class="ws-head"><h1>${NAME} <span class="badge b-accent">Beta</span></h1>
-          <p>${T ? L('Ubah desain jadi terlihat bordir, patch, chenille, bulu fluffy, puff 3D, rajut, atau glitter. Bentuk, warna, dan tulisan tetap; latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Turn a design into embroidery, a patch, chenille, fluffy fur, 3D puff, knit or glitter. Shapes, colours and text stay; the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')
+          <p>${T ? L('Ubah desain jadi terlihat bordir, patch, chenille, bulu fluffy, puff 3D, rajut, glitter, atau vintage retak. Bentuk, warna, dan tulisan tetap; latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Turn a design into embroidery, a patch, chenille, fluffy fur, 3D puff, knit, glitter or vintage cracked. Shapes, colours and text stay; the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')
             : L('Desain pecah, buram, atau hasil foto digambar ulang oleh AI jadi bersih dan tajam, lalu latarnya dibuang otomatis. Kredit terpakai saat AI bekerja; kalau gagal, kredit kembali.', 'Broken, blurry or photographed designs are redrawn by AI as clean, sharp art, and the background is removed automatically. Credits are used when the AI runs; if it fails, they come back.')}</p></div>
         ${!live ? notice(L(`Hanya admin yang melihat halaman ini. Pelanggan belum bisa membukanya sampai fitur dibuka di Admin → Redraw AI.`, 'Only admins can see this page. Customers cannot open it until the feature is turned on in Admin → Redraw AI.'), 'warn') : ''}
         <div class="stack" id="aiSide"></div>

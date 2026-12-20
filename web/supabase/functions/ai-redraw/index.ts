@@ -46,6 +46,7 @@ const TEXTURES: Record<string, string> = {
   puff: '3D puff print: the ink is raised and rounded like soft foam, with gentle highlights and soft shading along the edges, matte surface, as if it pops off the fabric',
   rajut: 'knitted wool, like an intarsia sweater: every colour area is made of visible V-shaped knit stitches in soft yarn',
   glitter: 'glitter and sparkle: every colour area is covered in fine shimmering metallic glitter flakes with tiny sparkling highlights, keeping each area\'s colour',
+  vintage: 'a worn vintage screen print: the ink is slightly faded with fine cracks and small worn-off specks spread evenly across every colour area, like a well-loved old band t-shirt; the cracks and specks show the background colour through them, while every shape and all text stay clearly readable',
 };
 const MAX_FIXES = 3;
 const MAX_NOTE = 100;   // customer's own note, in characters
