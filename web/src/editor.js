@@ -437,7 +437,7 @@ export function mount(host) {
     if (!(await runRaster(r.kind))) return;
     const ko = r.ko === 'auto' ? (S.tone === 'dark' ? 'black' : S.tone === 'light' ? 'white' : 'none') : r.ko;
     if (ko !== 'none') applyKo(ko, true);
-    trackEvent('recipe_' + id, 'editor');
+    trackEvent('recipe_click', id);
     const koTxt = ko === 'black' ? T(' + knockout hitam', ' + black knockout') : ko === 'white' ? T(' + knockout putih', ' + white knockout') : '';
     say(T(`Resep ${r.name}: raster ${r.kind === 'round' ? 'bulat' : 'garis'} ${r.lpi} LPI${koTxt}. Kalau kurang pas, ubah di "Atur sendiri".`,
       `${r.name} recipe: ${r.kind === 'round' ? 'round' : 'line'} raster ${r.lpi} LPI${koTxt}. Fine-tune under "Manual" if needed.`));
